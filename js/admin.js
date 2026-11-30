@@ -20,7 +20,7 @@ async function rpc(fn, a = {}) {
 const MENUS = { board: "กระดานภารกิจ", report: "แจ้งภารกิจ", accept: "รับภารกิจ", cooking: "คิวทำกับข้าว", finance: "บัญชี", summary: "สรุปผล", directory: "รายชื่อเครือข่าย" };
 const ROLES = ["ทีมกู้ภัย Harimau Rescue", "เครือข่ายเยาวชนฮาลา-บาลา", "อาสาสมัครหมู่บ้าน / ครัวกลาง", "ศูนย์ประสานงานส่วนกลาง"];
 const DATA = { BOARD: "รหัสงาน", MISSIONS: "รหัสภารกิจ", COOKING: "รหัสคิว", FINANCE: "รหัสรายการ", SUMMARY: "รหัสสรุป", DIRECTORY: "รหัสรายชื่อ" };
-const TABS = { users: "👥 ผู้ใช้", data: "🗂️ ข้อมูล", settings: "⚙️ ตั้งค่า", logs: "📜 Log" };
+const TABS = { users: "👥 ผู้ใช้", data: "🗂️ ข้อมูล", cats: "🏷️ หมวดหมู่", settings: "⚙️ ตั้งค่า", logs: "📜 Log" };
 const IN = "w-full px-3 py-2 rounded-xl border border-slate-200 text-sm";
 const card = "bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-sm";
 const ST = { active: ["ใช้งาน", "bg-emerald-100 text-emerald-700"], pending: ["รออนุมัติ", "bg-amber-100 text-amber-700"], suspended: ["ระงับ", "bg-rose-100 text-rose-700"] };
@@ -42,7 +42,7 @@ if (pre) { PIN = pre; rpc("admin_list_members").then(() => { $("admLogin").class
 function go(t) {
   tab = t;
   $("admTabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}" class="flex-1 py-2 rounded-lg ${k === t ? "bg-emerald-700 text-white" : "text-emerald-800"}">${v}</button>`).join("");
-  ({ users: viewUsers, data: viewData, settings: viewSettings, logs: viewLogs })[t]().catch(fail);
+  ({ users: viewUsers, data: viewData, cats: viewCats, settings: viewSettings, logs: viewLogs })[t]().catch(fail);
 }
 
 // ---------- Users ----------
@@ -90,6 +90,47 @@ async function viewSettings() {
   <div><label class="text-xs font-semibold">ประกาศบนหน้าแอป (เว้นว่าง = ไม่แสดง)</label><textarea id="s_ann" rows="3" class="${IN} mt-1">${esc(s.announcement)}</textarea></div>
   <button data-a="ssave" class="w-full py-2.5 rounded-xl brand-gradient text-white font-semibold text-sm">บันทึกการตั้งค่า</button>
   <button data-a="spin" class="w-full py-2.5 rounded-xl bg-amber-100 text-amber-800 font-semibold text-sm">เปลี่ยนรหัสผ่านแอดมิน</button></div>`;
+}
+
+// ---------- Categories ----------
+const CATS = {
+  cat_finance_income:  { label: "💰 หมวดรายรับ",        def: ["เงินบริจาค", "เงินสนับสนุน", "อื่นๆ"] },
+  cat_finance_expense: { label: "💸 หมวดรายจ่าย",       def: ["วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่นๆ"] },
+  cat_directory:       { label: "📇 หมวดรายชื่อเครือข่าย", def: ["ทีมกู้ภัย", "ครัวกลาง", "เยาวชน", "อื่นๆ"] },
+};
+let CATDATA = {};
+
+async function loadCats() {
+  const s = (await rpc("admin_get_settings")).settings;
+  CATDATA = {};
+  for (const [k, c] of Object.entries(CATS)) {
+    try { const v = JSON.parse(s[k]); CATDATA[k] = Array.isArray(v) ? v : c.def; }
+    catch { CATDATA[k] = [...c.def]; }
+  }
+}
+const saveCat = (k) => rpc("admin_set_setting", { p_key: k, p_value: JSON.stringify(CATDATA[k]) });
+
+async function viewCats() {
+  await loadCats();
+  $("admBody").innerHTML = `<div class="space-y-3">${Object.entries(CATS).map(([k, c]) => `
+    <div class="${card}">
+      <p class="font-semibold text-sm mb-2">${c.label}</p>
+      <div class="space-y-1.5">${CATDATA[k].map((name, i) => `
+        <div class="flex items-center gap-2 text-sm">
+          <span class="flex-1 px-3 py-1.5 bg-slate-50 rounded-lg">${esc(name)}</span>
+          <button data-a="cedit" data-k="${k}" data-i="${i}" class="bg-slate-100 px-2.5 py-1.5 rounded-lg text-xs">แก้ไข</button>
+          <button data-a="cdel" data-k="${k}" data-i="${i}" class="bg-rose-50 text-rose-600 px-2.5 py-1.5 rounded-lg text-xs">ลบ</button>
+        </div>`).join("") || "<p class='text-xs text-slate-400'>ยังไม่มีหมวดหมู่</p>"}
+      </div>
+      <button data-a="cadd" data-k="${k}" class="mt-2 w-full py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold">＋ เพิ่มหมวดหมู่</button>
+    </div>`).join("")}</div>`;
+}
+
+async function catPrompt(title, value = "") {
+  const { value: v } = await Swal.fire({ ...SW, title, input: "text", inputValue: value, inputPlaceholder: "ชื่อหมวดหมู่",
+    showCancelButton: true, confirmButtonText: "บันทึก", cancelButtonText: "ยกเลิก",
+    inputValidator: x => !x.trim() ? "กรุณากรอกชื่อ" : null });
+  return v ? v.trim() : null;
 }
 
 // ---------- Logs ----------
