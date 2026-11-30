@@ -87,6 +87,8 @@ function bindAuthForms() {
         updateHeaderUser();
         await refreshAllData();
         showToast("เข้าสู่ระบบสำเร็จ");
+        if (res.user.level === "admin") sessionStorage.setItem("cmb_adm", String(phone).trim() + "|" + String(pin).trim());
+        else sessionStorage.removeItem("cmb_adm");
       } else {
         alertBox(res.message, "เข้าสู่ระบบไม่สำเร็จ");
       }
@@ -129,6 +131,7 @@ function bindGlobalEvents() {
   window.handleLogout = async () => {
     if (await confirmBox("ต้องการออกจากระบบใช่หรือไม่?", "ออกจากระบบ", "ออกจากระบบ")) {
       logout();
+      sessionStorage.removeItem("cmb_adm");
       showAuthScreen();
       showToast("ออกจากระบบแล้ว");
     }
@@ -216,6 +219,7 @@ async function loadAnnouncement() {
 
 /** ซ่อนเมนูที่ผู้ใช้ไม่มีสิทธิ์ (ว่าง = ทุกเมนู) */
 function applyPermissions() {
+  document.getElementById("adminBtn")?.classList.toggle("hidden", getCurrentUser()?.level !== "admin");
   const menus = (getCurrentUser()?.menus || "").split(",").filter(Boolean);
   document.querySelectorAll('#viewHome [onclick^="openSection("]').forEach(b => {
     const k = b.getAttribute("onclick").match(/'(\w+)'/)?.[1];
