@@ -111,11 +111,9 @@ function bindAuthForms() {
       const res = await registerUser(data);
       hideLoader();
       if (res.success) {
-        setCurrentUser(res.user);
-        showMainApp();
-        updateHeaderUser();
-        await refreshAllData();
-        showToast("ลงทะเบียนสำเร็จ");
+        document.getElementById("registerForm").reset();
+        switchAuthTab("login");
+        alertBox("บัญชีของคุณอยู่ระหว่างรอแอดมินอนุมัติ เมื่ออนุมัติแล้วจึงเข้าสู่ระบบได้", "ลงทะเบียนสำเร็จ", "success");
       } else {
         alertBox(res.message, "ลงทะเบียนไม่สำเร็จ");
       }
