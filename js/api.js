@@ -49,12 +49,12 @@ export async function getAllAppData() {
   ]);
 
   return {
-    missions: missions.reverse(),
-    board: board.reverse(),
-    cooking: cooking.reverse(),
-    finance: finance.reverse(),
-    summary: summary.reverse(),
-    directory: directory.reverse()
+    missions: missions,
+    board: board,
+    cooking: cooking,
+    finance: finance,
+    summary: summary,
+    directory: directory
   };
 }
 
@@ -69,10 +69,7 @@ async function fetchTable(tableName) {
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (error) {
-    console.error(`Fetch ${tableName} error:`, error);
-    return [];
-  }
+  if (error) throw new Error(`${tableName}: ${error.message}`);
   return data || [];
 }
 

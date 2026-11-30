@@ -17,18 +17,7 @@ import {
   getAdminMemberList,
   adminResetMemberPin
 } from "./auth.js";
-import {
-  getAllAppData,
-  saveBoardTask,
-  saveMission,
-  acceptMission,
-  completeMission,
-  saveCookingQueue,
-  saveFinanceRecord,
-  saveOperationSummary,
-  saveDirectoryItem,
-  deleteRecord
-} from "./api.js";
+import { getAllAppData } from "./api.js";
 import {
   showLoader,
   hideLoader,
@@ -41,7 +30,8 @@ import {
   openModal,
   closeModal
 } from "./ui.js";
-import { getTodayISO, formatThaiDate, compressImage, formatMoney } from "./utils.js";
+import { formatMoney } from "./utils.js";
+import { initSections, renderAll, openAdmin } from "./sections.js";
 
 // ข้อมูลทั้งหมดของแอป
 let appData = {
@@ -61,6 +51,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // โหลดผู้ใช้จาก localStorage
+  initSections({ getData: () => appData, reload: () => refreshAllData() });
+  bindAuthForms();
+  bindGlobalEvents();
+
   const savedUser = loadUserFromStorage();
   if (savedUser) {
     setCurrentUser(savedUser);
@@ -70,10 +64,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   } else {
     showAuthScreen();
   }
-
-  // ผูก Event ฟอร์ม
-  bindAuthForms();
-  bindGlobalEvents();
 });
 
 // ====================== AUTH FORMS ======================
@@ -158,9 +148,9 @@ function bindGlobalEvents() {
       directory: "รายชื่อเครือข่าย"
     };
     openSection(id, titles[id] || id);
-    // TODO: เรียก render function ของแต่ละ section
   };
 
+  window.openAdmin = openAdmin;
   window.goHome = goHome;
   window.refreshAllData = refreshAllData;
 }
@@ -175,10 +165,10 @@ async function refreshAllData(showLoading = false) {
   try {
     appData = await getAllAppData();
     updateKPIs();
-    // TODO: เรียก render ทุก list
+    renderAll();
   } catch (err) {
     console.error(err);
-    showToast("โหลดข้อมูลไม่สำเร็จ");
+    showToast("โหลดข้อมูลไม่สำเร็จ: " + err.message, 6000);
   } finally {
     if (showLoading) hideLoader();
   }
@@ -225,5 +215,4 @@ function updateHeaderUser() {
 }
 
 // Export สำหรับใช้ใน HTML (onclick)
-window.appData = appData;
 window.getCurrentUser = getCurrentUser;

@@ -11,7 +11,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } from "./config.js";
 
 // สร้าง Supabase client
-export const supabase = createClient(https://ubaplihmudmrnzjeeicb.supabase.co, sb_publishable_7E5p1cE92gC5Vqp64Rz62w_47-YqrD6);
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 /**
  * อัปโหลดรูปภาพ (File object) ไปยัง Supabase Storage

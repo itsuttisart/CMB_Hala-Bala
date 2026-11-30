@@ -10,8 +10,8 @@
 // ====================== SUPABASE CONFIG ======================
 // ** สำคัญ: แก้ค่าสองตัวนี้ก่อนใช้งาน **
 // ไปที่ Supabase Dashboard > Project Settings > API
-export const SUPABASE_URL = "https://ubaplihmudmrnzjeeicb.supabase.co";
-export const SUPABASE_ANON_KEY = "sb_publishable_7E5p1cE92gC5Vqp64Rz62w_47-YqrD6";
+export const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
+export const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
 
 // ====================== ชื่อตารางใน Supabase ======================
 // ตรงกับตารางที่เราสร้างไว้ก่อนหน้า (ใช้ชื่อภาษาไทย)
@@ -19,7 +19,7 @@ export const TABLES = {
   USERS: "ผู้ใช้งานระบบ",
   MISSIONS: "ภารกิจกู้ภัย",
   BOARD: "กระดานภารกิจทั่วไป",
-  COOKING: "คิวทักับข้าว",
+  COOKING: "คิวทำกับข้าว",
   FINANCE: "บัญชีรายรับรายจ่าย",
   SUMMARY: "สรุปผลการดำเนินงาน",
   DIRECTORY: "รายชื่อเครือข่าย",
@@ -30,9 +30,6 @@ export const TABLES = {
 // สร้าง Bucket ชื่อ "photos" ใน Supabase Storage และตั้งเป็น Public
 export const STORAGE_BUCKET = "photos";
 
-// ====================== Admin ======================
-// รหัสผ่านหลักสำหรับแอดมิน (ใช้ดู PIN และรีเซ็ต)
-export const ADMIN_MASTER_PIN = "999999";
 
 // ====================== อื่น ๆ ======================
 export const APP_NAME = "CMB HALA-BALA";
