@@ -10,8 +10,8 @@
 // ====================== SUPABASE CONFIG ======================
 // ** สำคัญ: แก้ค่าสองตัวนี้ก่อนใช้งาน **
 // ไปที่ Supabase Dashboard > Project Settings > API
-export const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
-export const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+export const SUPABASE_URL = "https://ubaplihmudmrnzjeeicb.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_7E5p1cE92gC5Vqp64Rz62w_47-YqrD6";
 
 // ====================== ชื่อตารางใน Supabase ======================
 // ตรงกับตารางที่เราสร้างไว้ก่อนหน้า (ใช้ชื่อภาษาไทย)
