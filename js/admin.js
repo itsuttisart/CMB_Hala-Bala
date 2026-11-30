@@ -1,4 +1,4 @@
-/** admin.js — หน้าแอดมิน: ผู้ใช้/สิทธิ์, ข้อมูล, ตั้งค่า, Log (ตรวจสิทธิ์ที่ฝั่งฐานข้อมูลทุกครั้ง) */
+/** admin.js — หน้าแอดมิน: ผู้ใช้/สิทธิ์, ข้อมูล, หมวดหมู่, ตั้งค่า, Log (ตรวจสิทธิ์ที่ฝั่งฐานข้อมูลทุกครั้ง) */
 import { supabase } from "./supabase-client.js";
 import { TABLES } from "./config.js";
 
@@ -94,9 +94,10 @@ async function viewSettings() {
 }
 
 // ---------- Categories ----------
+// หมายเหตุ: ค่า def เป็นหมวดตัวอย่าง ควรแก้ให้ตรงกับหมวดที่ฟอร์มในแอปใช้อยู่จริงก่อนกดบันทึกครั้งแรก
 const CATS = {
-  cat_finance_income:  { label: "💰 หมวดรายรับ",        def: ["เงินบริจาค", "เงินสนับสนุน", "อื่นๆ"] },
-  cat_finance_expense: { label: "💸 หมวดรายจ่าย",       def: ["วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่นๆ"] },
+  cat_finance_income:  { label: "💰 หมวดรายรับ",          def: ["เงินบริจาค", "เงินสนับสนุน", "อื่นๆ"] },
+  cat_finance_expense: { label: "💸 หมวดรายจ่าย",         def: ["วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่นๆ"] },
   cat_directory:       { label: "📇 หมวดรายชื่อเครือข่าย", def: ["ทีมกู้ภัย", "ครัวกลาง", "เยาวชน", "อื่นๆ"] },
 };
 let CATDATA = {};
@@ -105,11 +106,11 @@ async function loadCats() {
   const s = (await rpc("admin_get_settings")).settings;
   CATDATA = {};
   for (const [k, c] of Object.entries(CATS)) {
-    try { const v = JSON.parse(s[k]); CATDATA[k] = Array.isArray(v) ? v : c.def; }
+    try { const v = JSON.parse(s[k]); CATDATA[k] = Array.isArray(v) ? v : [...c.def]; }
     catch { CATDATA[k] = [...c.def]; }
   }
 }
-const saveCat = (k) => rpc("admin_set_setting", { p_key: k, p_value: JSON.stringify(CATDATA[k]) });
+const saveCat = k => rpc("admin_set_setting", { p_key: k, p_value: JSON.stringify(CATDATA[k]) });
 
 async function viewCats() {
   await loadCats();
@@ -152,15 +153,20 @@ document.addEventListener("click", async e => {
     else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
     else if (a === "urej") { if (await ask("ปฏิเสธคำขอนี้?", "ระบบจะลบบัญชี ผู้สมัครต้องสมัครใหม่", "ปฏิเสธ")) { await rpc("admin_delete_user", { p_id: id }); toast("ปฏิเสธแล้ว"); viewUsers(); } }
     else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
-    else if (a === "ddel") { if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { const { error } = await supabase.from(TABLES[dataTable]).delete().eq(DATA[dataTable], id); if (error) throw error; toast("ลบแล้ว"); viewData(); } }
+    else if (a === "ddel") {
+      if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) {
+        const { data: del, error } = await supabase.from(TABLES[dataTable]).delete().eq(DATA[dataTable], id).select();
+        if (error) throw error;
+        if (!del || !del.length) throw new Error("ไม่มีแถวถูกลบ (อาจไม่มีสิทธิ์ หรือรหัสแถวไม่ตรง)");
+        toast("ลบแล้ว"); viewData();
+      }
+    }
     else if (a === "ssave") { await rpc("admin_set_setting", { p_key: "registration_open", p_value: $("s_reg").value }); await rpc("admin_set_setting", { p_key: "announcement", p_value: $("s_ann").value.trim() }); toast("บันทึกแล้ว"); }
     else if (a === "spin") {
       const { value } = await Swal.fire({ ...SW, title: "รหัสแอดมินใหม่", input: "password", inputPlaceholder: "อย่างน้อย 8 ตัวอักษร", showCancelButton: true, confirmButtonText: "เปลี่ยน", cancelButtonText: "ยกเลิก" });
       if (value) { await rpc("admin_change_admin_pin", { p_new: value }); if (!PIN.includes("|")) PIN = value; toast("เปลี่ยนรหัสแล้ว"); }
     }
-  } catch (err) { fail(err); }
-
-      else if (a === "cadd") {
+    else if (a === "cadd") {
       const n = await catPrompt("เพิ่มหมวดหมู่");
       if (n) {
         if (CATDATA[k].includes(n)) throw new Error("มีหมวดหมู่นี้อยู่แล้ว");
@@ -180,4 +186,5 @@ document.addEventListener("click", async e => {
         CATDATA[k].splice(+i, 1); await saveCat(k); toast("ลบแล้ว"); viewCats();
       }
     }
+  } catch (err) { fail(err); }
 });
