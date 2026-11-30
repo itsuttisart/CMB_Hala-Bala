@@ -23,6 +23,7 @@ const DATA = { BOARD: "รหัสงาน", MISSIONS: "รหัสภาร�
 const TABS = { users: "👥 ผู้ใช้", data: "🗂️ ข้อมูล", settings: "⚙️ ตั้งค่า", logs: "📜 Log" };
 const IN = "w-full px-3 py-2 rounded-xl border border-slate-200 text-sm";
 const card = "bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-sm";
+const ST = { active: ["ใช้งาน", "bg-emerald-100 text-emerald-700"], pending: ["รออนุมัติ", "bg-amber-100 text-amber-700"], suspended: ["ระงับ", "bg-rose-100 text-rose-700"] };
 let tab = "users", dataTable = "BOARD";
 
 // ---------- Login ----------
@@ -43,12 +44,13 @@ function go(t) {
 // ---------- Users ----------
 let MEMBERS = [];
 async function viewUsers() {
-  MEMBERS = (await rpc("admin_list_members")).members;
+  MEMBERS = (await rpc("admin_list_members")).members.sort((a, b) => (b.status === "pending") - (a.status === "pending"));
+  const pend = MEMBERS.filter(m => m.status === "pending").length;
   $("admBody").innerHTML = `<div class="space-y-3"><button data-a="uadd" class="w-full py-3 rounded-xl brand-gradient text-white font-semibold">＋ เพิ่มผู้ใช้</button>
-  <p class="text-xs text-slate-500">ทั้งหมด ${MEMBERS.length} คน</p>${MEMBERS.map(m => `<div class="${card}"><div class="flex justify-between gap-2"><div class="text-sm"><b>${esc(m.name)}</b><br><span class="text-xs text-slate-500">${esc(m.phone)} • ${esc(m.role)}</span></div>
-  <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${m.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}">${m.status === "active" ? "ใช้งาน" : "ระงับ"}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${m.level === "viewer" ? "ดูอย่างเดียว" : "สมาชิก"}</span></div></div>
+  <p class="text-xs text-slate-500">ทั้งหมด ${MEMBERS.length} คน${pend ? ` • <b class="text-amber-600">รออนุมัติ ${pend} คน</b>` : ""}</p>${MEMBERS.map(m => `<div class="${card}"><div class="flex justify-between gap-2"><div class="text-sm"><b>${esc(m.name)}</b><br><span class="text-xs text-slate-500">${esc(m.phone)} • ${esc(m.role)}</span></div>
+  <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${(ST[m.status] || ST.active)[1]}">${(ST[m.status] || ST.active)[0]}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${m.level === "viewer" ? "ดูอย่างเดียว" : "สมาชิก"}</span></div></div>
   <p class="text-[11px] text-slate-500 mt-1">เมนู: ${m.menus ? m.menus.split(",").map(k => MENUS[k] || k).join(", ") : "ทุกเมนู"}</p>
-  <div class="flex gap-2 mt-2 text-xs font-semibold"><button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
+  <div class="flex gap-2 mt-2 text-xs font-semibold">${m.status === "pending" ? `<button data-a="uok" data-id="${esc(m.id)}" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">✔ อนุมัติ</button><button data-a="urej" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">✖ ปฏิเสธ</button>` : ""}<button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
 }
 async function userForm(u = {}) {
   const menus = (u.menus || "").split(",").filter(Boolean);
@@ -56,7 +58,7 @@ async function userForm(u = {}) {
     html: `<div class="text-left space-y-2 text-sm"><input id="u_name" class="${IN}" placeholder="ชื่อ-นามสกุล" value="${esc(u.name)}"><input id="u_phone" class="${IN}" placeholder="เบอร์โทร" value="${esc(u.phone)}">
     <select id="u_role" class="${IN}">${ROLES.map(r => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>
     <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option></select>
-    <select id="u_status" class="${IN}"><option value="active" ${u.status !== "suspended" ? "selected" : ""}>ใช้งานได้</option><option value="suspended" ${u.status === "suspended" ? "selected" : ""}>ระงับบัญชี</option></select>
+    <select id="u_status" class="${IN}"><option value="active" ${!u.status || u.status === "active" ? "selected" : ""}>ใช้งานได้</option><option value="pending" ${u.status === "pending" ? "selected" : ""}>รออนุมัติ</option><option value="suspended" ${u.status === "suspended" ? "selected" : ""}>ระงับบัญชี</option></select>
     <input id="u_pin" type="password" inputmode="numeric" maxlength="6" class="${IN}" placeholder="${u.id ? "PIN ใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "PIN 4-6 หลัก"}" autocomplete="new-password">
     <p class="text-xs font-semibold pt-1">เมนูที่เข้าได้ (ไม่เลือก = ทุกเมนู)</p><div class="grid grid-cols-2 gap-1">${Object.entries(MENUS).map(([k, l]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="u_menu" value="${k}" ${menus.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div></div>`,
     preConfirm: () => ({ p_id: u.id || "", p_name: $("u_name").value, p_phone: $("u_phone").value, p_role: $("u_role").value, p_level: $("u_level").value, p_status: $("u_status").value,
@@ -101,6 +103,8 @@ document.addEventListener("click", async e => {
     const { a, id } = t.dataset;
     if (a === "uadd") await userForm();
     else if (a === "uedit") await userForm(MEMBERS.find(m => m.id === id));
+    else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
+    else if (a === "urej") { if (await ask("ปฏิเสธคำขอนี้?", "ระบบจะลบบัญชี ผู้สมัครต้องสมัครใหม่", "ปฏิเสธ")) { await rpc("admin_delete_user", { p_id: id }); toast("ปฏิเสธแล้ว"); viewUsers(); } }
     else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
     else if (a === "ddel") { if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { const { error } = await supabase.from(TABLES[dataTable]).delete().eq(DATA[dataTable], id); if (error) throw error; toast("ลบแล้ว"); viewData(); } }
     else if (a === "ssave") { await rpc("admin_set_setting", { p_key: "registration_open", p_value: $("s_reg").value }); await rpc("admin_set_setting", { p_key: "announcement", p_value: $("s_ann").value.trim() }); toast("บันทึกแล้ว"); }
