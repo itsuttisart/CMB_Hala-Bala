@@ -54,6 +54,7 @@ async function viewUsers() {
   <p class="text-xs text-slate-500">ทั้งหมด ${MEMBERS.length} คน${pend ? ` • <b class="text-amber-600">รออนุมัติ ${pend} คน</b>` : ""}</p>${MEMBERS.map(m => `<div class="${card}"><div class="flex justify-between gap-2"><div class="text-sm"><b>${esc(m.name)}</b><br><span class="text-xs text-slate-500">${esc(m.phone)} • ${esc(m.role)}</span></div>
   <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${(ST[m.status] || ST.active)[1]}">${(ST[m.status] || ST.active)[0]}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${{ viewer: "ดูอย่างเดียว", admin: "ผู้ดูแล" }[m.level] || "สมาชิก"}</span></div></div>
   <p class="text-[11px] text-slate-500 mt-1">เมนู: ${m.menus ? m.menus.split(",").map(k => MENUS[k] || k).join(", ") : "ทุกเมนู"}</p>
+  <p class="text-[11px] text-slate-500">🔑 ${m.has_pin ? "ตั้ง PIN แล้ว" : "<b class='text-rose-600'>ยังไม่ได้ตั้ง PIN</b>"}${m.pin_updated_at ? ` • เปลี่ยนล่าสุด ${esc(m.pin_updated_at)}` : ""}</p>
   <div class="flex gap-2 mt-2 text-xs font-semibold">${m.status === "pending" ? `<button data-a="uok" data-id="${esc(m.id)}" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">✔ อนุมัติ</button><button data-a="urej" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">✖ ปฏิเสธ</button>` : ""}<button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
 }
 async function userForm(u = {}) {
@@ -145,7 +146,7 @@ document.addEventListener("click", async e => {
   if (!t) return;
   try {
     if (t.dataset.tab) return go(t.dataset.tab);
-    const { a, id } = t.dataset;
+    const { a, id, k, i } = t.dataset;
     if (a === "uadd") await userForm();
     else if (a === "uedit") await userForm(MEMBERS.find(m => m.id === id));
     else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
@@ -158,4 +159,25 @@ document.addEventListener("click", async e => {
       if (value) { await rpc("admin_change_admin_pin", { p_new: value }); if (!PIN.includes("|")) PIN = value; toast("เปลี่ยนรหัสแล้ว"); }
     }
   } catch (err) { fail(err); }
+
+      else if (a === "cadd") {
+      const n = await catPrompt("เพิ่มหมวดหมู่");
+      if (n) {
+        if (CATDATA[k].includes(n)) throw new Error("มีหมวดหมู่นี้อยู่แล้ว");
+        CATDATA[k].push(n); await saveCat(k); toast("เพิ่มแล้ว"); viewCats();
+      }
+    }
+    else if (a === "cedit") {
+      const old = CATDATA[k][+i];
+      const n = await catPrompt("แก้ไขหมวดหมู่", old);
+      if (n && n !== old) {
+        if (CATDATA[k].includes(n)) throw new Error("มีหมวดหมู่นี้อยู่แล้ว");
+        CATDATA[k][+i] = n; await saveCat(k); toast("แก้ไขแล้ว"); viewCats();
+      }
+    }
+    else if (a === "cdel") {
+      if (await ask("ลบหมวดหมู่นี้?", "รายการเก่าที่ใช้หมวดนี้จะไม่ถูกลบ", "ลบ")) {
+        CATDATA[k].splice(+i, 1); await saveCat(k); toast("ลบแล้ว"); viewCats();
+      }
+    }
 });
