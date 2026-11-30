@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="th"><head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="noindex" />
+<title>แอดมิน • CMB HALA-BALA</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen bg-emerald-50">
+<div id="admLogin" class="min-h-screen flex items-center justify-center p-4 brand-gradient">
+  <form id="admForm" autocomplete="off" class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4">
+    <h1 class="text-lg font-bold text-emerald-900 text-center">🛡️ แอดมิน CMB HALA-BALA</h1>
+    <input id="admPin" type="password" required placeholder="รหัสผ่านแอดมิน" autocomplete="new-password" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none" />
+    <button class="w-full py-3 rounded-xl brand-gradient text-white font-semibold">เข้าสู่ระบบแอดมิน</button>
+    <a href="index.html" class="block text-center text-xs text-emerald-700 underline">← กลับหน้าแอป</a>
+  </form>
+</div>
+<div id="admApp" class="hidden max-w-3xl mx-auto p-4 space-y-4">
+  <header class="brand-gradient text-white rounded-2xl p-4 flex items-center justify-between">
+    <h1 class="font-bold">🛡️ จัดการระบบ</h1>
+    <div class="flex gap-2 text-xs"><a href="index.html" class="bg-white/20 px-3 py-1.5 rounded-lg">หน้าแอป</a><button id="admOut" class="bg-rose-500/80 px-3 py-1.5 rounded-lg">ออก</button></div>
+  </header>
+  <nav id="admTabs" class="flex bg-white rounded-xl p-1 border border-emerald-100 text-sm font-semibold"></nav>
+  <main id="admBody"></main>
+</div>
+<script type="module" src="js/admin.js"></script>
+</body></html>
