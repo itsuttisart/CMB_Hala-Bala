@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CMB HALA-BALA" />
+  <meta name="theme-color" content="#15803d" />
+  <title>CMB HALA-BALA</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- html2canvas (สำหรับ export PNG) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen pb-10 bg-emerald-50">
+
+  <!-- ==================== LOADING OVERLAY ==================== -->
+  <div id="globalLoader" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex-col items-center justify-center text-white">
+    <div class="w-12 h-12 border-4 border-white border-t-emerald-400 rounded-full animate-spin mb-3"></div>
+    <p id="loaderText" class="text-sm font-medium">กำลังประมวลผล...</p>
+  </div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full shadow-lg text-sm font-medium text-white bg-emerald-800 transition-all"></div>
+
+  <!-- ==================== 1. AUTH SCREEN ==================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 brand-gradient">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-emerald-100">
+      <div class="bg-emerald-50 pt-7 pb-5 px-6 text-center border-b border-emerald-100">
+        <div class="w-24 h-24 mx-auto bg-white rounded-full p-1.5 shadow-md border-2 border-emerald-600 mb-3 overflow-hidden flex items-center justify-center">
+          <img data-logo src="" alt="Logo" class="w-full h-full object-cover rounded-full" />
+        </div>
+        <h1 class="text-xl font-bold text-emerald-900 tracking-wide">CMB HALA-BALA</h1>
+        <p class="text-xs text-emerald-700 font-medium mt-0.5">เครือข่ายเยาวชนฮาลา-บาลา • ศูนย์ปฏิบัติการช่วยเหลือ</p>
+      </div>
+
+      <div class="p-6">
+        <div class="flex bg-emerald-50 p-1 rounded-xl mb-5 border border-emerald-100">
+          <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-emerald-700 text-white shadow-xs transition">เข้าสู่ระบบ</button>
+          <button id="tabRegBtn" onclick="switchAuthTab('register')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-emerald-800 transition">ลงทะเบียนใหม่</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์</label>
+            <input type="tel" id="loginPhone" required placeholder="08XXXXXXXX" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-base" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">รหัส PIN (4-6 หลัก)</label>
+            <input type="password" inputmode="numeric" id="loginPin" required maxlength="6" placeholder="••••" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-base tracking-widest" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl brand-gradient text-white font-semibold shadow-md active:scale-98 transition">เข้าสู่ระบบปฏิบัติการ</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="space-y-3.5 hidden">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล (หรือชื่อเล่นทีม)</label>
+            <input type="text" id="regName" required placeholder="เช่น บังรี Harimau" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์</label>
+            <input type="tel" id="regPhone" required placeholder="08XXXXXXXX" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">สังกัด / บทบาท</label>
+            <select id="regRole" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-sm bg-white">
+              <option value="ทีมกู้ภัย Harimau Rescue">ทีมกู้ภัย Harimau Rescue</option>
+              <option value="เครือข่ายเยาวชนฮาลา-บาลา">เครือข่ายเยาวชนฮาลา-บาลา</option>
+              <option value="อาสาสมัครหมู่บ้าน / ครัวกลาง">อาสาสมัครหมู่บ้าน / ครัวกลาง</option>
+              <option value="ศูนย์ประสานงานส่วนกลาง">ศูนย์ประสานงานส่วนกลาง</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ตั้งรหัส PIN (4-6 หลัก)</label>
+            <input type="password" inputmode="numeric" id="regPin" required minlength="4" maxlength="6" placeholder="ตั้งตัวเลข 4-6 หลัก" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-sm tracking-widest" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl brand-gradient text-white font-semibold shadow-md active:scale-98 transition">บันทึกข้อมูลและเข้าใช้งาน</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APP ==================== -->
+  <div id="mainApp" class="hidden max-w-lg mx-auto">
+
+    <!-- Header -->
+    <header class="brand-gradient text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-md sticky top-0 z-30">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 bg-white rounded-full p-0.5 shadow-sm overflow-hidden shrink-0">
+            <img data-logo src="" alt="Logo" class="w-full h-full object-cover rounded-full" />
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-bold text-base tracking-wide">CMB HALA-BALA</h1>
+              <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+            </div>
+            <p id="headerUserInfo" class="text-xs text-emerald-100">กำลังโหลด...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="refreshAllData(true)" title="รีเฟรชข้อมูล" class="p-2 bg-white/15 hover:bg-white/25 rounded-xl text-white active:scale-95 transition">🔄</button>
+          <button onclick="handleLogout()" title="ออกจากระบบ" class="p-2 bg-white/15 hover:bg-rose-500/80 rounded-xl text-white text-xs font-medium active:scale-95 transition">ออก</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- HOME VIEW -->
+    <main id="viewHome" class="px-4 -mt-3 space-y-4">
+      <!-- KPI Card -->
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-emerald-100">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full">📊 ภาพรวมกองทุน & ปฏิบัติการ</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-2">
+          <div class="bg-emerald-50/70 p-3 rounded-xl border border-emerald-100">
+            <p class="text-[11px] text-emerald-700 font-medium">ยอดบริจาคทั้งหมด</p>
+            <p id="kpiTotalDonate" class="text-lg font-bold text-emerald-800 mt-0.5">0 ฿</p>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <p class="text-[11px] text-slate-500 font-medium">ยอดเงินคงเหลือสุทธิ</p>
+            <p id="kpiNetBalance" class="text-lg font-bold text-slate-800 mt-0.5">0 ฿</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-center">
+          <div>
+            <p class="text-[11px] text-slate-500">🚨 ธงแดงรอช่วย</p>
+            <p id="kpiRedFlags" class="text-base font-bold text-rose-600">0</p>
+          </div>
+          <div class="border-x border-slate-100">
+            <p class="text-[11px] text-slate-500">🚤 กำลังลงพื้นที่</p>
+            <p id="kpiActiveMissions" class="text-base font-bold text-amber-600">0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500">🍱 ข้าวกล่องส่งแล้ว</p>
+            <p id="kpiTotalBoxes" class="text-base font-bold text-emerald-700">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menu Grid -->
+      <div>
+        <h2 class="text-xs font-bold text-emerald-900 uppercase tracking-wider mb-2.5 px-1">เมนูระบบปฏิบัติการ (7 ฝ่าย)</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="openSection('board')" class="col-span-2 bg-gradient-to-r from-emerald-700 to-emerald-600 text-white p-4 rounded-2xl shadow-md flex items-center justify-between active:scale-98 transition">
+            <div class="flex items-center gap-3.5 text-left">
+              <div class="w-12 h-12 bg-white text-emerald-700 rounded-2xl flex items-center justify-center text-2xl shadow-xs shrink-0">📅</div>
+              <div>
+                <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">เมนูหลักที่ 1</span>
+                <h3 class="font-bold text-base mt-0.5">กระดานภารกิจประจำวัน</h3>
+                <p class="text-xs text-emerald-100">รวมคิวลงพื้นที่ + คิวส่งข้าว + งานทั่วไป</p>
+              </div>
+            </div>
+            <span class="text-xl">➔</span>
+          </button>
+
+          <button onclick="openSection('report')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center text-2xl mb-2.5">🚨</div>
+            <h3 class="font-bold text-sm text-slate-800">2. แจ้งภารกิจ</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">รับแจ้งเหตุ & AI ดึงข้อความ</p>
+          </button>
+
+          <button onclick="openSection('accept')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-2xl mb-2.5">🚤</div>
+            <h3 class="font-bold text-sm text-slate-800">3. รับภารกิจ</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">จัดชุดลงพื้นที่ & ปิดงานแนบรูป</p>
+          </button>
+
+          <button onclick="openSection('cooking')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-emerald-50 text-emerald-700 rounded-xl flex items-center justify-center text-2xl mb-2.5">🍱</div>
+            <h3 class="font-bold text-sm text-slate-800">4. คิวทำกับข้าว</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">คิวครัวอาสา & จัดส่งข้าวกล่อง</p>
+          </button>
+
+          <button onclick="openSection('finance')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-teal-50 text-teal-700 rounded-xl flex items-center justify-center text-2xl mb-2.5">💰</div>
+            <h3 class="font-bold text-sm text-slate-800">5. บัญชี</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">รายรับ-จ่าย & สรุปยอด</p>
+          </button>
+
+          <button onclick="openSection('summary')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-green-50 text-green-700 rounded-xl flex items-center justify-center text-2xl mb-2.5">📊</div>
+            <h3 class="font-bold text-sm text-slate-800">6. สรุปแผนดำเนินงาน</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">การ์ด PNG & บันทึกผล</p>
+          </button>
+
+          <button onclick="openSection('directory')" class="bg-white p-4 rounded-2xl card-shadow border border-emerald-100 text-left active:scale-98 transition">
+            <div class="w-11 h-11 bg-lime-50 text-lime-700 rounded-xl flex items-center justify-center text-2xl mb-2.5">📋</div>
+            <h3 class="font-bold text-sm text-slate-800">7. รายชื่อเครือข่าย</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Harimau / อาสา / ครัวหมู่บ้าน</p>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- SUB VIEW CONTAINER -->
+    <div id="subViewContainer" class="hidden px-4 -mt-3 space-y-4">
+      <div class="flex items-center justify-between bg-white p-3 rounded-2xl card-shadow border border-emerald-100">
+        <button onclick="goHome()" class="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl active:scale-95">
+          ← กลับหน้าหลัก
+        </button>
+        <h2 id="subViewTitle" class="font-bold text-sm text-slate-800">หัวข้อเมนู</h2>
+      </div>
+
+      <!-- Section placeholders - จะถูกเติมเนื้อหาในเวอร์ชันถัดไป -->
+      <section id="sec-board" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">
+          ส่วนกระดานภารกิจ (กำลังพัฒนาต่อจากโครงสร้างเดิม)
+        </div>
+      </section>
+      <section id="sec-report" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนแจ้งภารกิจ</div>
+      </section>
+      <section id="sec-accept" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนรับภารกิจ</div>
+      </section>
+      <section id="sec-cooking" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนคิวทำกับข้าว</div>
+      </section>
+      <section id="sec-finance" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนบัญชี</div>
+      </section>
+      <section id="sec-summary" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนสรุปผล</div>
+      </section>
+      <section id="sec-directory" class="hidden">
+        <div class="bg-white p-6 rounded-2xl text-center text-slate-500 text-sm">ส่วนรายชื่อเครือข่าย</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- โหลด JS แบบ Module -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

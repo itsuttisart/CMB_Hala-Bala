@@ -1,0 +1,34 @@
+/**
+ * style.css
+ * Custom styles for CMB HALA-BALA
+ */
+
+* {
+  font-family: 'Prompt', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #f0fdf4;
+  color: #1e293b;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #14532d 0%, #15803d 55%, #16a34a 100%);
+}
+
+.card-shadow {
+  box-shadow: 0 4px 14px -2px rgba(20, 83, 45, 0.08);
+}
+
+.active\:scale-98:active {
+  transform: scale(0.98);
+}
