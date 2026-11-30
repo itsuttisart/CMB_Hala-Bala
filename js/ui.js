@@ -31,22 +31,32 @@ export function hideLoader() {
   }
 }
 
-/**
- * แสดง Toast แจ้งเตือนสั้น ๆ
- * @param {string} message 
- * @param {number} duration 
- */
-export function showToast(message, duration = 2500) {
-  const box = document.getElementById("toastBox");
-  if (!box) return;
+const BRAND = "#15803d";
+const base = { confirmButtonColor: BRAND, cancelButtonColor: "#94a3b8", customClass: { popup: "rounded-3xl", confirmButton: "rounded-xl", cancelButton: "rounded-xl" }, heightAuto: false };
 
-  box.innerText = message;
-  box.classList.remove("hidden");
-  box.classList.add("opacity-100");
+/** Toast แจ้งเตือนสั้น ๆ (SweetAlert2) — icon: success | error | info | warning */
+export function showToast(message, duration = 2500, icon) {
+  if (!icon) icon = /ไม่สำเร็จ|ผิดพลาด|ล้มเหลว/.test(message) ? "error" : "success";
+  Swal.fire({ toast: true, position: "top", icon, title: message, showConfirmButton: false, timer: duration, timerProgressBar: true });
+}
 
-  setTimeout(() => {
-    box.classList.add("hidden");
-  }, duration);
+/** กล่องแจ้งเตือน */
+export function alertBox(text, title = "แจ้งเตือน", icon = "error") {
+  return Swal.fire({ ...base, icon, title, text, confirmButtonText: "ตกลง" });
+}
+
+/** กล่องยืนยัน → คืน true/false */
+export async function confirmBox(text, title = "ยืนยัน", confirmText = "ยืนยัน") {
+  const r = await Swal.fire({ ...base, icon: "question", title, text, showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: "ยกเลิก", reverseButtons: true });
+  return r.isConfirmed;
+}
+
+/** กล่องกรอกข้อมูล → คืนข้อความ หรือ null ถ้ายกเลิก */
+export async function promptBox(title, { type = "text", placeholder = "", inputmode } = {}) {
+  const r = await Swal.fire({ ...base, title, input: type, inputPlaceholder: placeholder, inputAttributes: inputmode ? { inputmode, autocomplete: "off" } : { autocomplete: "off" },
+    showCancelButton: true, confirmButtonText: "ตกลง", cancelButtonText: "ยกเลิก", reverseButtons: true,
+    inputValidator: v => (!v ? "กรุณากรอกข้อมูล" : undefined) });
+  return r.isConfirmed ? r.value : null;
 }
 
 /**

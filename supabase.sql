@@ -61,7 +61,7 @@ begin
     return json_build_object('success',false,'message','เบอร์โทรศัพท์นี้ลงทะเบียนในระบบแล้ว กรุณากดเข้าสู่ระบบ'); end if;
   v_id := 'USR-' || substr(replace(gen_random_uuid()::text,'-',''),1,8);
   v_role := coalesce(nullif(trim(p_role),''),'อาสาสมัครเครือข่าย');
-  insert into "ผู้ใช้งานระบบ" values (v_id, trim(p_name), trim(p_phone), crypt(p_pin, gen_salt('bf')), v_role,
+  insert into "ผู้ใช้งานระบบ"("รหัสผู้ใช้","ชื่อ-นามสกุล","เบอร์โทร","PIN","ตำแหน่ง/สังกัด","วันที่สมัคร",created_at) values (v_id, trim(p_name), trim(p_phone), crypt(p_pin, gen_salt('bf')), v_role,
     to_char(now() at time zone 'Asia/Bangkok','YYYY-MM-DD'), now());
   return json_build_object('success',true,'user',json_build_object('id',v_id,'name',trim(p_name),'phone',trim(p_phone),'role',v_role));
 end $$;
@@ -71,7 +71,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare r record;
 begin
   select * into r from "ผู้ใช้งานระบบ"
-   where norm_phone("เบอร์โทร")=norm_phone(p_phone) and "PIN" = crypt(coalesce(p_pin,''),"PIN") limit 1;
+   where norm_phone("เบอร์โทร")=norm_phone(p_phone) and case when "PIN" ~ '^\$2' then "PIN" = crypt(coalesce(p_pin,''),"PIN") else false end limit 1;
   if not found then return json_build_object('success',false,'message','เบอร์โทรศัพท์หรือรหัส PIN ไม่ถูกต้อง'); end if;
   return json_build_object('success',true,'user',json_build_object('id',r."รหัสผู้ใช้",'name',r."ชื่อ-นามสกุล",
     'phone',r."เบอร์โทร",'role',r."ตำแหน่ง/สังกัด"));

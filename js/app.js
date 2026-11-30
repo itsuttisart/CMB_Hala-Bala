@@ -18,10 +18,13 @@ import {
   adminResetMemberPin
 } from "./auth.js";
 import { getAllAppData } from "./api.js";
+import { supabase } from "./supabase-client.js";
 import {
   showLoader,
   hideLoader,
   showToast,
+  alertBox,
+  confirmBox,
   switchAuthTab,
   showMainApp,
   showAuthScreen,
@@ -85,11 +88,11 @@ function bindAuthForms() {
         await refreshAllData();
         showToast("เข้าสู่ระบบสำเร็จ");
       } else {
-        alert(res.message);
+        alertBox(res.message, "เข้าสู่ระบบไม่สำเร็จ");
       }
     } catch (err) {
       hideLoader();
-      alert("เกิดข้อผิดพลาด: " + err.message);
+      alertBox(err.message, "เกิดข้อผิดพลาด");
     }
   });
 
@@ -114,19 +117,19 @@ function bindAuthForms() {
         await refreshAllData();
         showToast("ลงทะเบียนสำเร็จ");
       } else {
-        alert(res.message);
+        alertBox(res.message, "ลงทะเบียนไม่สำเร็จ");
       }
     } catch (err) {
       hideLoader();
-      alert("เกิดข้อผิดพลาด: " + err.message);
+      alertBox(err.message, "เกิดข้อผิดพลาด");
     }
   });
 }
 
 function bindGlobalEvents() {
   // ปุ่ม Logout
-  window.handleLogout = () => {
-    if (confirm("ต้องการออกจากระบบใช่หรือไม่?")) {
+  window.handleLogout = async () => {
+    if (await confirmBox("ต้องการออกจากระบบใช่หรือไม่?", "ออกจากระบบ", "ออกจากระบบ")) {
       logout();
       showAuthScreen();
       showToast("ออกจากระบบแล้ว");
@@ -165,6 +168,7 @@ async function refreshAllData(showLoading = false) {
   try {
     appData = await getAllAppData();
     updateKPIs();
+    loadAnnouncement();
     renderAll();
   } catch (err) {
     console.error(err);
@@ -206,7 +210,23 @@ function updateKPIs() {
 /**
  * อัปเดตชื่อผู้ใช้บน Header
  */
+async function loadAnnouncement() {
+  const { data } = await supabase.rpc("get_public_settings");
+  const el = document.getElementById("announceBox");
+  if (el && data) { el.innerText = data.announcement || ""; el.classList.toggle("hidden", !data.announcement); }
+}
+
+/** ซ่อนเมนูที่ผู้ใช้ไม่มีสิทธิ์ (ว่าง = ทุกเมนู) */
+function applyPermissions() {
+  const menus = (getCurrentUser()?.menus || "").split(",").filter(Boolean);
+  document.querySelectorAll('#viewHome [onclick^="openSection("]').forEach(b => {
+    const k = b.getAttribute("onclick").match(/'(\w+)'/)?.[1];
+    b.classList.toggle("hidden", menus.length > 0 && !menus.includes(k));
+  });
+}
+
 function updateHeaderUser() {
+  applyPermissions();
   const user = getCurrentUser();
   const el = document.getElementById("headerUserInfo");
   if (el && user) {

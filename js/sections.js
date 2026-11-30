@@ -1,10 +1,11 @@
 /** sections.js — UI ของเมนูทั้ง 7 + แอดมิน (สร้างจาก config ของแต่ละเมนู) */
 import * as api from "./api.js";
 import { getCurrentUser, getAdminMemberList, adminResetMemberPin } from "./auth.js";
-import { showLoader, hideLoader, showToast } from "./ui.js";
+import { showLoader, hideLoader, showToast, alertBox, confirmBox, promptBox } from "./ui.js";
 import { compressImage, formatMoney, formatThaiDate, getTodayISO } from "./utils.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const viewer = () => getCurrentUser()?.level === "viewer";
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 let ctx = { getData: () => ({}), reload: async () => {} };
 
@@ -102,8 +103,8 @@ function openForm({ title, fields, values = {}, submit = "บันทึก", o
 
 async function run(fn, okMsg) {
   showLoader("กำลังบันทึก...");
-  try { const r = await fn(); hideLoader(); if (r && r.success === false) return alert(r.message || "ไม่สำเร็จ"); closeM(); showToast(okMsg); await ctx.reload(); }
-  catch (err) { hideLoader(); alert("เกิดข้อผิดพลาด: " + err.message); }
+  try { const r = await fn(); hideLoader(); if (r && r.success === false) return alertBox(r.message || "ไม่สำเร็จ"); closeM(); showToast(okMsg); await ctx.reload(); }
+  catch (err) { hideLoader(); alertBox(err.message, "เกิดข้อผิดพลาด"); }
 }
 
 // ---------- Render ----------
@@ -125,7 +126,7 @@ function cardHtml(key, S, r) {
     <div class="flex justify-between gap-2"><h4 class="font-semibold text-sm text-slate-800">${esc(c.t)}</h4>${c.b ? `<span class="shrink-0 h-fit text-[10px] px-2 py-0.5 rounded-full font-semibold ${BADGE[c.b] || "bg-slate-100 text-slate-600"}">${esc(c.b)}</span>` : ""}</div>
     ${lines}${c.link ? `<a href="${esc(c.link)}" target="_blank" rel="noopener" class="text-xs text-emerald-700 underline">เปิดแผนที่</a>` : ""}
     ${c.img ? `<img src="${esc(c.img)}" loading="lazy" class="mt-2 rounded-xl max-h-40 object-cover" />` : ""}
-    <div class="flex gap-2 mt-2.5">${acts}</div></div>`;
+    <div class="flex gap-2 mt-2.5">${viewer() ? "" : acts}</div></div>`;
 }
 
 export function renderAll() {
@@ -136,7 +137,7 @@ export function renderAll() {
     const S = key === "accept" ? { ...SECTIONS.report, card: SECTIONS.report.card, noEdit: 1 } : SECTIONS[key];
     let rows = d[S.list] || [];
     if (key === "accept") rows = rows.filter(r => r["สถานะ"] !== "เสร็จสิ้น");
-    const add = key === "accept" ? "" : `<button data-act="add" data-sec="${key}" class="w-full py-3 rounded-xl brand-gradient text-white text-sm font-semibold shadow-md active:scale-98">＋ ${S.addText}</button>`;
+    const add = key === "accept" || viewer() ? "" : `<button data-act="add" data-sec="${key}" class="w-full py-3 rounded-xl brand-gradient text-white text-sm font-semibold shadow-md active:scale-98">＋ ${S.addText}</button>`;
     el.innerHTML = `<div class="space-y-3">${add}${S.head ? S.head(d) : ""}${rows.length ? rows.map(r => cardHtml(key, S, r)).join("") : '<p class="text-center text-sm text-slate-400 py-6">ยังไม่มีข้อมูล</p>'}</div>`;
   }
 }
@@ -157,7 +158,7 @@ async function onAction(e) {
     S.fields.forEach(f => (values[f.k] = row[f.col]));
     openForm({ title: "แก้ไขรายการ", fields: S.fields, values, onSubmit: d => { d.id = id; if (S.existing) d[S.existing[0]] = row[S.existing[1]]; return S.save(d, user); } });
   } else if (act === "del") {
-    if (confirm("ลบรายการนี้ใช่หรือไม่?")) await run(() => api.deleteRecord(S.tableKey, id, user, S.menu), "ลบแล้ว");
+    if (await confirmBox("ลบแล้วกู้คืนไม่ได้", "ลบรายการนี้?", "ลบ")) await run(() => api.deleteRecord(S.tableKey, id, user, S.menu), "ลบแล้ว");
   } else if (act === "accept") {
     openForm({ title: "รับภารกิจ", submit: "ยืนยันรับภารกิจ", values: { leader: user.name }, fields: [
       T("leader", "", "หัวหน้าชุด", { req: 1 }), T("teamCount", "", "จำนวนกำลังพล", { type: "number" }), T("deployDate", "", "วันที่ลงพื้นที่", { type: "date", def: getTodayISO }),
@@ -167,19 +168,19 @@ async function onAction(e) {
     openForm({ title: "ปิดภารกิจ", submit: "ปิดงาน", fields: [T("closeNote", "", "สรุปผล/หมายเหตุปิดงาน", { type: "textarea" }), T("photoFile", "", "รูปภาพปิดงาน", { type: "file" })],
       onSubmit: d => api.completeMission({ ...d, id }, user) });
   } else if (act === "reset") {
-    const pin = prompt("ตั้ง PIN ใหม่ (ตัวเลข 4-6 หลัก)");
+    const pin = await promptBox("ตั้ง PIN ใหม่ (ตัวเลข 4-6 หลัก)", { type: "password", inputmode: "numeric" });
     if (!pin) return;
     await run(() => adminResetMemberPin(b.dataset.admin, id, pin, user), "รีเซ็ต PIN แล้ว");
   }
 }
 
 export async function openAdmin() {
-  const user = getCurrentUser(), pin = prompt("รหัสผ่านแอดมิน");
+  const user = getCurrentUser(), pin = await promptBox("รหัสผ่านแอดมิน", { type: "password" });
   if (!pin) return;
   showLoader("กำลังโหลด...");
   const res = await getAdminMemberList(pin, user);
   hideLoader();
-  if (!res.success) return alert(res.message);
+  if (!res.success) return alertBox(res.message, "เข้าไม่ได้");
   openM(`<h3 class="font-bold mb-3">สมาชิก (${res.members.length})</h3><div class="space-y-2">${res.members.map(m => `<div class="border border-slate-100 rounded-xl p-2.5 flex justify-between items-center gap-2">
     <div class="text-xs"><b class="text-sm">${esc(m.name)}</b><br>${esc(m.phone)} • ${esc(m.role)}</div>
     <button data-act="reset" data-id="${esc(m.id)}" data-admin="${esc(pin)}" class="bg-amber-100 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-semibold">รีเซ็ต PIN</button></div>`).join("")}</div>

@@ -1,0 +1,112 @@
+/** admin.js — หน้าแอดมิน: ผู้ใช้/สิทธิ์, ข้อมูล, ตั้งค่า, Log (ตรวจสิทธิ์ที่ฝั่งฐานข้อมูลทุกครั้ง) */
+import { supabase } from "./supabase-client.js";
+import { TABLES } from "./config.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const G = "#15803d", SW = { confirmButtonColor: G, cancelButtonColor: "#94a3b8", heightAuto: false, customClass: { popup: "rounded-3xl" } };
+const toast = (t, icon = "success") => Swal.fire({ toast: true, position: "top", icon, title: t, showConfirmButton: false, timer: 2200 });
+const fail = e => Swal.fire({ ...SW, icon: "error", title: "ไม่สำเร็จ", text: e.message || String(e) });
+const ask = async (title, text, ok = "ยืนยัน") => (await Swal.fire({ ...SW, icon: "warning", title, text, showCancelButton: true, confirmButtonText: ok, cancelButtonText: "ยกเลิก", reverseButtons: true })).isConfirmed;
+
+let PIN = "";   // เก็บในหน่วยความจำเท่านั้น (รีเฟรชหน้า = ต้องล็อกอินใหม่)
+async function rpc(fn, a = {}) {
+  const { data, error } = await supabase.rpc(fn, { p_admin_pin: PIN, ...a });
+  if (error) throw new Error(error.message);
+  if (data && data.success === false) throw new Error(data.message);
+  return data;
+}
+
+const MENUS = { board: "กระดานภารกิจ", report: "แจ้งภารกิจ", accept: "รับภารกิจ", cooking: "คิวทำกับข้าว", finance: "บัญชี", summary: "สรุปผล", directory: "รายชื่อเครือข่าย" };
+const ROLES = ["ทีมกู้ภัย Harimau Rescue", "เครือข่ายเยาวชนฮาลา-บาลา", "อาสาสมัครหมู่บ้าน / ครัวกลาง", "ศูนย์ประสานงานส่วนกลาง"];
+const DATA = { BOARD: "รหัสงาน", MISSIONS: "รหัสภารกิจ", COOKING: "รหัสคิว", FINANCE: "รหัสรายการ", SUMMARY: "รหัสสรุป", DIRECTORY: "รหัสรายชื่อ" };
+const TABS = { users: "👥 ผู้ใช้", data: "🗂️ ข้อมูล", settings: "⚙️ ตั้งค่า", logs: "📜 Log" };
+const IN = "w-full px-3 py-2 rounded-xl border border-slate-200 text-sm";
+const card = "bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-sm";
+let tab = "users", dataTable = "BOARD";
+
+// ---------- Login ----------
+$("admForm").onsubmit = async e => {
+  e.preventDefault();
+  PIN = $("admPin").value;
+  try { await rpc("admin_list_members"); $("admLogin").classList.add("hidden"); $("admApp").classList.remove("hidden"); $("admPin").value = ""; go("users"); }
+  catch (err) { PIN = ""; fail(err); }
+};
+$("admOut").onclick = () => { PIN = ""; location.reload(); };
+
+function go(t) {
+  tab = t;
+  $("admTabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}" class="flex-1 py-2 rounded-lg ${k === t ? "bg-emerald-700 text-white" : "text-emerald-800"}">${v}</button>`).join("");
+  ({ users: viewUsers, data: viewData, settings: viewSettings, logs: viewLogs })[t]().catch(fail);
+}
+
+// ---------- Users ----------
+let MEMBERS = [];
+async function viewUsers() {
+  MEMBERS = (await rpc("admin_list_members")).members;
+  $("admBody").innerHTML = `<div class="space-y-3"><button data-a="uadd" class="w-full py-3 rounded-xl brand-gradient text-white font-semibold">＋ เพิ่มผู้ใช้</button>
+  <p class="text-xs text-slate-500">ทั้งหมด ${MEMBERS.length} คน</p>${MEMBERS.map(m => `<div class="${card}"><div class="flex justify-between gap-2"><div class="text-sm"><b>${esc(m.name)}</b><br><span class="text-xs text-slate-500">${esc(m.phone)} • ${esc(m.role)}</span></div>
+  <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${m.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}">${m.status === "active" ? "ใช้งาน" : "ระงับ"}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${m.level === "viewer" ? "ดูอย่างเดียว" : "สมาชิก"}</span></div></div>
+  <p class="text-[11px] text-slate-500 mt-1">เมนู: ${m.menus ? m.menus.split(",").map(k => MENUS[k] || k).join(", ") : "ทุกเมนู"}</p>
+  <div class="flex gap-2 mt-2 text-xs font-semibold"><button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
+}
+async function userForm(u = {}) {
+  const menus = (u.menus || "").split(",").filter(Boolean);
+  const { value: v } = await Swal.fire({ ...SW, title: u.id ? "แก้ไขผู้ใช้" : "เพิ่มผู้ใช้", showCancelButton: true, confirmButtonText: "บันทึก", cancelButtonText: "ยกเลิก", width: 420,
+    html: `<div class="text-left space-y-2 text-sm"><input id="u_name" class="${IN}" placeholder="ชื่อ-นามสกุล" value="${esc(u.name)}"><input id="u_phone" class="${IN}" placeholder="เบอร์โทร" value="${esc(u.phone)}">
+    <select id="u_role" class="${IN}">${ROLES.map(r => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>
+    <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option></select>
+    <select id="u_status" class="${IN}"><option value="active" ${u.status !== "suspended" ? "selected" : ""}>ใช้งานได้</option><option value="suspended" ${u.status === "suspended" ? "selected" : ""}>ระงับบัญชี</option></select>
+    <input id="u_pin" type="password" inputmode="numeric" maxlength="6" class="${IN}" placeholder="${u.id ? "PIN ใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "PIN 4-6 หลัก"}" autocomplete="new-password">
+    <p class="text-xs font-semibold pt-1">เมนูที่เข้าได้ (ไม่เลือก = ทุกเมนู)</p><div class="grid grid-cols-2 gap-1">${Object.entries(MENUS).map(([k, l]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="u_menu" value="${k}" ${menus.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div></div>`,
+    preConfirm: () => ({ p_id: u.id || "", p_name: $("u_name").value, p_phone: $("u_phone").value, p_role: $("u_role").value, p_level: $("u_level").value, p_status: $("u_status").value,
+      p_pin: $("u_pin").value, p_menus: [...document.querySelectorAll(".u_menu:checked")].map(x => x.value).join(",") }) });
+  if (!v) return;
+  await rpc("admin_save_user", v); toast("บันทึกแล้ว"); viewUsers();
+}
+
+// ---------- Data ----------
+async function viewData() {
+  const { data, error } = await supabase.from(TABLES[dataTable]).select("*").order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  const idc = DATA[dataTable];
+  $("admBody").innerHTML = `<div class="space-y-3"><select id="dtSel" class="${IN} bg-white">${Object.keys(DATA).map(k => `<option value="${k}" ${k === dataTable ? "selected" : ""}>${TABLES[k]}</option>`).join("")}</select>
+  <p class="text-xs text-slate-500">${data.length} แถวล่าสุด (เพิ่ม/แก้ไขทำที่หน้าแอป)</p>${data.map(r => `<div class="${card} text-xs"><div class="space-y-0.5">${Object.entries(r).filter(([k, v]) => k !== "created_at" && v !== null && v !== "").slice(0, 6)
+    .map(([k, v]) => `<p><span class="text-slate-400">${esc(k)}:</span> ${esc(String(v).slice(0, 80))}</p>`).join("")}</div>
+  <button data-a="ddel" data-id="${esc(r[idc])}" class="mt-2 bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg font-semibold">ลบแถวนี้</button></div>`).join("")}</div>`;
+  $("dtSel").onchange = e => { dataTable = e.target.value; viewData().catch(fail); };
+}
+
+// ---------- Settings ----------
+async function viewSettings() {
+  const s = (await rpc("admin_get_settings")).settings;
+  $("admBody").innerHTML = `<div class="${card} space-y-3"><div><label class="text-xs font-semibold">รับสมัครสมาชิกใหม่</label><select id="s_reg" class="${IN} bg-white mt-1"><option value="true" ${s.registration_open !== "false" ? "selected" : ""}>เปิด</option><option value="false" ${s.registration_open === "false" ? "selected" : ""}>ปิด</option></select></div>
+  <div><label class="text-xs font-semibold">ประกาศบนหน้าแอป (เว้นว่าง = ไม่แสดง)</label><textarea id="s_ann" rows="3" class="${IN} mt-1">${esc(s.announcement)}</textarea></div>
+  <button data-a="ssave" class="w-full py-2.5 rounded-xl brand-gradient text-white font-semibold text-sm">บันทึกการตั้งค่า</button>
+  <button data-a="spin" class="w-full py-2.5 rounded-xl bg-amber-100 text-amber-800 font-semibold text-sm">เปลี่ยนรหัสผ่านแอดมิน</button></div>`;
+}
+
+// ---------- Logs ----------
+async function viewLogs() {
+  const L = (await rpc("admin_list_logs", { p_limit: 200 })).logs;
+  $("admBody").innerHTML = `<div class="space-y-2">${L.map(x => `<div class="${card} text-xs"><b>${esc(x.u)}</b> • ${esc(x.m)} • ${esc(x.a)}<br><span class="text-slate-500">${esc(x.d)}</span><br><span class="text-slate-400">${esc(x.t)}</span></div>`).join("") || "<p class='text-center text-slate-400'>ไม่มี Log</p>"}</div>`;
+}
+
+// ---------- Events ----------
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-tab],[data-a]");
+  if (!t) return;
+  try {
+    if (t.dataset.tab) return go(t.dataset.tab);
+    const { a, id } = t.dataset;
+    if (a === "uadd") await userForm();
+    else if (a === "uedit") await userForm(MEMBERS.find(m => m.id === id));
+    else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
+    else if (a === "ddel") { if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { const { error } = await supabase.from(TABLES[dataTable]).delete().eq(DATA[dataTable], id); if (error) throw error; toast("ลบแล้ว"); viewData(); } }
+    else if (a === "ssave") { await rpc("admin_set_setting", { p_key: "registration_open", p_value: $("s_reg").value }); await rpc("admin_set_setting", { p_key: "announcement", p_value: $("s_ann").value.trim() }); toast("บันทึกแล้ว"); }
+    else if (a === "spin") {
+      const { value } = await Swal.fire({ ...SW, title: "รหัสแอดมินใหม่", input: "password", inputPlaceholder: "อย่างน้อย 8 ตัวอักษร", showCancelButton: true, confirmButtonText: "เปลี่ยน", cancelButtonText: "ยกเลิก" });
+      if (value) { await rpc("admin_change_admin_pin", { p_new: value }); PIN = value; toast("เปลี่ยนรหัสแล้ว"); }
+    }
+  } catch (err) { fail(err); }
+});
