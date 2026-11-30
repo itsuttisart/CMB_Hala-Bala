@@ -29,11 +29,15 @@ let tab = "users", dataTable = "BOARD";
 // ---------- Login ----------
 $("admForm").onsubmit = async e => {
   e.preventDefault();
-  PIN = $("admPin").value;
+  const ph = $("admPhone").value.trim();
+  PIN = ph ? ph + "|" + $("admPin").value : $("admPin").value;
   try { await rpc("admin_list_members"); $("admLogin").classList.add("hidden"); $("admApp").classList.remove("hidden"); $("admPin").value = ""; go("users"); }
   catch (err) { PIN = ""; fail(err); }
 };
-$("admOut").onclick = () => { PIN = ""; location.reload(); };
+$("admOut").onclick = () => { PIN = ""; sessionStorage.removeItem("cmb_adm"); location.reload(); };
+
+const pre = sessionStorage.getItem("cmb_adm");   // ส่งต่อจากการล็อกอินแอดมินที่หน้าแอป
+if (pre) { PIN = pre; rpc("admin_list_members").then(() => { $("admLogin").classList.add("hidden"); $("admApp").classList.remove("hidden"); go("users"); }).catch(() => { PIN = ""; sessionStorage.removeItem("cmb_adm"); }); }
 
 function go(t) {
   tab = t;
@@ -48,7 +52,7 @@ async function viewUsers() {
   const pend = MEMBERS.filter(m => m.status === "pending").length;
   $("admBody").innerHTML = `<div class="space-y-3"><button data-a="uadd" class="w-full py-3 rounded-xl brand-gradient text-white font-semibold">＋ เพิ่มผู้ใช้</button>
   <p class="text-xs text-slate-500">ทั้งหมด ${MEMBERS.length} คน${pend ? ` • <b class="text-amber-600">รออนุมัติ ${pend} คน</b>` : ""}</p>${MEMBERS.map(m => `<div class="${card}"><div class="flex justify-between gap-2"><div class="text-sm"><b>${esc(m.name)}</b><br><span class="text-xs text-slate-500">${esc(m.phone)} • ${esc(m.role)}</span></div>
-  <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${(ST[m.status] || ST.active)[1]}">${(ST[m.status] || ST.active)[0]}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${m.level === "viewer" ? "ดูอย่างเดียว" : "สมาชิก"}</span></div></div>
+  <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${(ST[m.status] || ST.active)[1]}">${(ST[m.status] || ST.active)[0]}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${{ viewer: "ดูอย่างเดียว", admin: "ผู้ดูแล" }[m.level] || "สมาชิก"}</span></div></div>
   <p class="text-[11px] text-slate-500 mt-1">เมนู: ${m.menus ? m.menus.split(",").map(k => MENUS[k] || k).join(", ") : "ทุกเมนู"}</p>
   <div class="flex gap-2 mt-2 text-xs font-semibold">${m.status === "pending" ? `<button data-a="uok" data-id="${esc(m.id)}" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">✔ อนุมัติ</button><button data-a="urej" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">✖ ปฏิเสธ</button>` : ""}<button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
 }
@@ -57,7 +61,7 @@ async function userForm(u = {}) {
   const { value: v } = await Swal.fire({ ...SW, title: u.id ? "แก้ไขผู้ใช้" : "เพิ่มผู้ใช้", showCancelButton: true, confirmButtonText: "บันทึก", cancelButtonText: "ยกเลิก", width: 420,
     html: `<div class="text-left space-y-2 text-sm"><input id="u_name" class="${IN}" placeholder="ชื่อ-นามสกุล" value="${esc(u.name)}"><input id="u_phone" class="${IN}" placeholder="เบอร์โทร" value="${esc(u.phone)}">
     <select id="u_role" class="${IN}">${ROLES.map(r => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>
-    <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option></select>
+    <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option><option value="admin" ${u.level === "admin" ? "selected" : ""}>ผู้ดูแลระบบ (เข้าหน้าแอดมินได้)</option></select>
     <select id="u_status" class="${IN}"><option value="active" ${!u.status || u.status === "active" ? "selected" : ""}>ใช้งานได้</option><option value="pending" ${u.status === "pending" ? "selected" : ""}>รออนุมัติ</option><option value="suspended" ${u.status === "suspended" ? "selected" : ""}>ระงับบัญชี</option></select>
     <input id="u_pin" type="password" inputmode="numeric" maxlength="6" class="${IN}" placeholder="${u.id ? "PIN ใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "PIN 4-6 หลัก"}" autocomplete="new-password">
     <p class="text-xs font-semibold pt-1">เมนูที่เข้าได้ (ไม่เลือก = ทุกเมนู)</p><div class="grid grid-cols-2 gap-1">${Object.entries(MENUS).map(([k, l]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="u_menu" value="${k}" ${menus.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div></div>`,
@@ -110,7 +114,7 @@ document.addEventListener("click", async e => {
     else if (a === "ssave") { await rpc("admin_set_setting", { p_key: "registration_open", p_value: $("s_reg").value }); await rpc("admin_set_setting", { p_key: "announcement", p_value: $("s_ann").value.trim() }); toast("บันทึกแล้ว"); }
     else if (a === "spin") {
       const { value } = await Swal.fire({ ...SW, title: "รหัสแอดมินใหม่", input: "password", inputPlaceholder: "อย่างน้อย 8 ตัวอักษร", showCancelButton: true, confirmButtonText: "เปลี่ยน", cancelButtonText: "ยกเลิก" });
-      if (value) { await rpc("admin_change_admin_pin", { p_new: value }); PIN = value; toast("เปลี่ยนรหัสแล้ว"); }
+      if (value) { await rpc("admin_change_admin_pin", { p_new: value }); if (!PIN.includes("|")) PIN = value; toast("เปลี่ยนรหัสแล้ว"); }
     }
   } catch (err) { fail(err); }
 });
