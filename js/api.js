@@ -393,6 +393,7 @@ export async function saveDirectoryItem(data, user) {
   return { success: true };
 }
 
+
 // =====================================================
 // 7. ลบรายการทั่วไป
 // =====================================================
@@ -407,10 +408,6 @@ export async function deleteRecord(tableKey, id, user, menuName) {
     DIRECTORY: TABLES.DIRECTORY
   };
 
-  const tableName = tableMap[tableKey];
-  if (!tableName) return { success: false, message: "ไม่พบตาราง" };
-
-  // หา primary key column
   const idColumnMap = {
     BOARD: "รหัสงาน",
     MISSIONS: "รหัสภารกิจ",
@@ -420,14 +417,45 @@ export async function deleteRecord(tableKey, id, user, menuName) {
     DIRECTORY: "รหัสรายชื่อ"
   };
 
+  const tableName = tableMap[tableKey];
   const idCol = idColumnMap[tableKey];
 
-  const { error } = await supabase
+  if (!tableName || !idCol) {
+    throw new Error("ไม่พบตารางหรือรหัสรายการที่ต้องการลบ");
+  }
+
+  if (!id) {
+    throw new Error("ไม่พบรหัสรายการที่ต้องการลบ");
+  }
+
+  // สั่งลบและตรวจสอบผลลัพธ์จาก Supabase
+  const { data, error } = await supabase
     .from(tableName)
     .delete()
-    .eq(idCol, id);
+    .eq(idCol, id)
+    .select(idCol);
 
-  if (error) throw error;
-  await logAction(user.name, user.phone, menuName, "ลบรายการ", id);
+  if (error) {
+    console.error("Delete error:", error);
+    throw new Error(
+      `ไม่สามารถลบข้อมูลในเมนู ${menuName}: ${error.message}`
+    );
+  }
+
+  if (!data || data.length === 0) {
+    throw new Error(
+      "ไม่พบข้อมูลที่ถูกลบ กรุณาตรวจสอบสิทธิ์การลบใน Supabase"
+    );
+  }
+
+  // บันทึกประวัติการลบ
+  await logAction(
+    user?.name,
+    user?.phone,
+    menuName,
+    "ลบรายการ",
+    id
+  );
+
   return { success: true };
 }
