@@ -3,11 +3,27 @@ import * as api from "./api.js";
 import { getCurrentUser, getAdminMemberList, adminResetMemberPin } from "./auth.js";
 import { showLoader, hideLoader, showToast, alertBox, confirmBox, promptBox } from "./ui.js";
 import { compressImage, formatMoney, formatThaiDate, getTodayISO } from "./utils.js";
+import { DEFAULT_CATEGORIES } from "./config.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const viewer = () => getCurrentUser()?.level === "viewer";
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 let ctx = { getData: () => ({}), reload: async () => {} };
+
+// ---------- หมวดหมู่ (แอดมินแก้ได้ที่ admin.html — เก็บใน app_settings) ----------
+let CATS = { ...DEFAULT_CATEGORIES };
+/** รับค่าจาก get_public_settings: ค่าที่ไม่มี/ไม่ใช่ array ของข้อความ → ใช้ค่าเริ่มต้นแทน */
+export function setCategories(settings) {
+  const next = { ...DEFAULT_CATEGORIES };
+  for (const k of Object.keys(DEFAULT_CATEGORIES)) {
+    try {
+      const v = typeof settings?.[k] === "string" ? JSON.parse(settings[k]) : settings?.[k];
+      const list = Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : [];
+      if (list.length) next[k] = list;
+    } catch { /* ใช้ค่าเริ่มต้น */ }
+  }
+  CATS = next;
+}
 
 const T = (k, col, label, o = {}) => ({ k, col, label, ...o });
 const sel = (k, col, label, options, o = {}) => T(k, col, label, { type: "select", options, ...o });
@@ -38,7 +54,7 @@ const SECTIONS = {
   finance: {
     list: "finance", tableKey: "FINANCE", idCol: "รหัสรายการ", save: api.saveFinanceRecord, menu: "บัญชี", addText: "บันทึกรายการ", existing: ["existingSlip", "รูปสลิป"],
     fields: [sel("type", "ประเภท", "ประเภท", ["รายรับ", "รายจ่าย"], { req: 1 }), T("date", "วันที่", "วันที่", { type: "date", def: getTodayISO }),
-      sel("category", "หมวดหมู่", "หมวดหมู่", ["เงินบริจาค", "อาหาร/วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่น ๆ"]), T("title", "รายการ", "รายการ", { req: 1 }),
+      sel("category", "หมวดหมู่", "หมวดหมู่", cur => (cur.type === "รายจ่าย" ? CATS.cat_finance_expense : CATS.cat_finance_income)), T("title", "รายการ", "รายการ", { req: 1 }),
       T("amount", "จำนวนเงิน", "จำนวนเงิน (บาท)", { type: "number", req: 1 }), T("photoFile", "รูปสลิป", "รูปสลิป", { type: "file" })],
     card: r => ({ t: `${r["ประเภท"] === "รายรับ" ? "🟢 +" : "🔴 -"}${formatMoney(r["จำนวนเงิน"])} • ${r["รายการ"]}`, l: [`${formatThaiDate(r["วันที่"])} ${r["เวลา"] || ""} • ${r["หมวดหมู่"] || ""}`], img: r["รูปสลิป"] }),
     head: d => { let i = 0, o = 0; d.finance.forEach(f => (f["ประเภท"] === "รายรับ" ? (i += +f["จำนวนเงิน"] || 0) : (o += +f["จำนวนเงิน"] || 0)));
@@ -58,7 +74,7 @@ const SECTIONS = {
   },
   directory: {
     list: "directory", tableKey: "DIRECTORY", idCol: "รหัสรายชื่อ", save: api.saveDirectoryItem, menu: "รายชื่อ", addText: "เพิ่มรายชื่อ",
-    fields: [sel("category", "หมวดหมู่", "หมวดหมู่", ["Harimau Rescue", "อาสาสมัคร", "ครัวหมู่บ้าน"], { req: 1 }), T("name", "ชื่อ-สกุล/ชื่อหมู่บ้าน", "ชื่อ-สกุล / ชื่อหมู่บ้าน", { req: 1 }),
+    fields: [sel("category", "หมวดหมู่", "หมวดหมู่", () => CATS.cat_directory, { req: 1 }), T("name", "ชื่อ-สกุล/ชื่อหมู่บ้าน", "ชื่อ-สกุล / ชื่อหมู่บ้าน", { req: 1 }),
       T("phone", "เบอร์โทร", "เบอร์โทร", { type: "tel" }), T("area", "พื้นที่/ตำบล", "พื้นที่ / ตำบล"), T("note", "ศักยภาพ/หมายเหตุ", "ศักยภาพ / หมายเหตุ", { type: "textarea" })],
     card: r => ({ t: `📋 ${r["ชื่อ-สกุล/ชื่อหมู่บ้าน"]}`, l: [`${r["หมวดหมู่"] || ""} • ${r["พื้นที่/ตำบล"] || "-"}`, r["เบอร์โทร"] && `<a class="text-emerald-700 underline" href="tel:${esc(r["เบอร์โทร"])}">${esc(r["เบอร์โทร"])}</a>`, r["ศักยภาพ/หมายเหตุ"]], raw: 1 })
   }
@@ -76,12 +92,17 @@ const closeM = () => { const m = document.getElementById("formModal"); m.classLi
 const IN = "w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-sm bg-white";
 
 function openForm({ title, fields, values = {}, submit = "บันทึก", onSubmit }) {
+  const cur = {};
+  fields.forEach(x => (cur[x.k] = values[x.k] ?? (typeof x.def === "function" ? x.def() : x.def ?? "")));
+  // options เป็น array หรือฟังก์ชัน (cur) => array ; ถ้าค่าเดิมของแถวไม่อยู่ในลิสต์ (เช่นหมวดที่ถูกลบไปแล้ว) ให้คงไว้ ไม่เปลี่ยนเงียบ ๆ ตอนแก้ไข
+  const optsOf = (x, c) => { const o = typeof x.options === "function" ? x.options(c) : x.options; return c[x.k] && !o.includes(c[x.k]) ? [...o, c[x.k]] : o; };
+  const optHtml = (o, v) => o.map(t => `<option ${t === v ? "selected" : ""}>${esc(t)}</option>`).join("");
   const f = fields.map(x => {
-    const v = values[x.k] ?? (typeof x.def === "function" ? x.def() : x.def ?? "");
+    const v = cur[x.k];
     const base = `id="f_${x.k}" ${x.req ? "required" : ""} class="${IN}"`;
     let c;
     if (x.type === "textarea") c = `<textarea ${base} rows="3">${esc(v)}</textarea>`;
-    else if (x.type === "select") c = `<select ${base}>${x.options.map(o => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    else if (x.type === "select") c = `<select ${base}>${optHtml(optsOf(x, cur), v)}</select>`;
     else if (x.type === "file") c = `<input ${base} type="file" accept="image/*" />`;
     else c = `<input ${base} type="${x.type || "text"}" ${x.type === "number" ? 'step="any" inputmode="decimal"' : ""} value="${esc(v)}" />`;
     return `<div><label class="block text-xs font-semibold text-slate-600 mb-1">${esc(x.label)}${x.req ? " *" : ""}</label>${c}</div>`;
@@ -90,6 +111,17 @@ function openForm({ title, fields, values = {}, submit = "บันทึก", o
     <div class="flex gap-2 pt-1"><button type="button" id="genCancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-sm font-semibold">ยกเลิก</button>
     <button class="flex-1 py-2.5 rounded-xl brand-gradient text-white text-sm font-semibold">${esc(submit)}</button></div></form>`);
   document.getElementById("genCancel").onclick = closeM;
+  const dyn = fields.filter(x => typeof x.options === "function");
+  if (dyn.length) document.getElementById("genForm").addEventListener("change", ev => {
+    if (ev.target.tagName !== "SELECT") return;
+    const c = {};
+    fields.forEach(x => { const el = document.getElementById("f_" + x.k); if (el && x.type !== "file") c[x.k] = el.value; });
+    dyn.forEach(x => {
+      const el = document.getElementById("f_" + x.k), prev = el.value, o = x.options({ ...c, [x.k]: undefined });
+      el.innerHTML = optHtml(o, prev);
+      el.value = o.includes(prev) ? prev : (o[0] ?? "");
+    });
+  });
   document.getElementById("genForm").onsubmit = async e => {
     e.preventDefault();
     const d = {};
