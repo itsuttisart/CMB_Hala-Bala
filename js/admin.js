@@ -239,5 +239,3 @@ document.addEventListener("click", async e => {
     }
   } catch (err) { fail(err); }
 });
-  } catch (err) { fail(err); }
-});
