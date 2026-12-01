@@ -13,11 +13,11 @@ import { generateId, getTodayISO } from "./utils.js";
 
 /**
  * บันทึก Log การใช้งาน
- * @param {string} userName 
- * @param {string} userPhone 
- * @param {string} menu 
- * @param {string} action 
- * @param {string} detail 
+ * @param {string} userName
+ * @param {string} userPhone
+ * @param {string} menu
+ * @param {string} action
+ * @param {string} detail
  */
 export async function logAction(userName, userPhone, menu, action, detail) {
   try {
@@ -49,18 +49,18 @@ export async function getAllAppData() {
   ]);
 
   return {
-    missions: missions,
-    board: board,
-    cooking: cooking,
-    finance: finance,
-    summary: summary,
-    directory: directory
+    missions,
+    board,
+    cooking,
+    finance,
+    summary,
+    directory
   };
 }
 
 /**
  * ดึงข้อมูลทั้งตาราง
- * @param {string} tableName 
+ * @param {string} tableName
  * @returns {Promise<array>}
  */
 async function fetchTable(tableName) {
@@ -82,7 +82,6 @@ async function fetchTable(tableName) {
  */
 export async function saveBoardTask(data, user) {
   if (data.id) {
-    // Update
     const { error } = await supabase
       .from(TABLES.BOARD)
       .update({
@@ -100,7 +99,6 @@ export async function saveBoardTask(data, user) {
     if (error) throw error;
     await logAction(user.name, user.phone, "กระดานภารกิจ", "แก้ไขงานทั่วไป", data.title);
   } else {
-    // Insert
     const id = generateId("TSK");
     const { error } = await supabase.from(TABLES.BOARD).insert({
       "รหัสงาน": id,
@@ -201,7 +199,6 @@ export async function completeMission(data, user) {
     photoUrl = await uploadImage(data.photoFile, "MISSION");
   }
 
-  // ดึงหมายเหตุเดิมมาก่อน
   const { data: rows } = await supabase
     .from(TABLES.MISSIONS)
     .select("หมายเหตุทีม")
@@ -393,12 +390,11 @@ export async function saveDirectoryItem(data, user) {
   return { success: true };
 }
 
-
 // =====================================================
 // 7. ลบรายการทั่วไป
 // =====================================================
 
-export async function deleteRecord(tableKey, id, user, menuName) {
+export async function deleteRecord(tableKey, id, user, menuName, customIdCol = null) {
   const tableMap = {
     BOARD: TABLES.BOARD,
     MISSIONS: TABLES.MISSIONS,
@@ -418,7 +414,7 @@ export async function deleteRecord(tableKey, id, user, menuName) {
   };
 
   const tableName = tableMap[tableKey];
-  const idCol = idColumnMap[tableKey];
+  const idCol = customIdCol || idColumnMap[tableKey];
 
   if (!tableName || !idCol) {
     throw new Error("ไม่พบตารางหรือรหัสรายการที่ต้องการลบ");
@@ -428,8 +424,6 @@ export async function deleteRecord(tableKey, id, user, menuName) {
     throw new Error("ไม่พบรหัสรายการที่ต้องการลบ");
   }
 
-  
-  // สั่งลบข้อมูลใน Supabase
   const { error } = await supabase
     .from(tableName)
     .delete()
@@ -442,7 +436,6 @@ export async function deleteRecord(tableKey, id, user, menuName) {
     );
   }
 
-  // บันทึกประวัติการลบ
   await logAction(
     user?.name,
     user?.phone,
