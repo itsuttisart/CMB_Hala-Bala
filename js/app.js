@@ -36,6 +36,7 @@ import {
 import { formatMoney } from "./utils.js";
 import { initSections, renderAll, openAdmin, setCategories } from "./sections.js";
 import { startRealtime, stopRealtime, notifyState, enableNotifications, showSystemNotification } from "./realtime.js";
+import { startRealtime, stopRealtime, notifyState, enableNotifications, showSystemNotification, checkLatestBroadcast } from "./realtime.js";
 
 // ข้อมูลทั้งหมดของแอป
 let appData = {
