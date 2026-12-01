@@ -428,23 +428,17 @@ export async function deleteRecord(tableKey, id, user, menuName) {
     throw new Error("ไม่พบรหัสรายการที่ต้องการลบ");
   }
 
-  // สั่งลบและตรวจสอบผลลัพธ์จาก Supabase
-  const { data, error } = await supabase
+  
+  // สั่งลบข้อมูลใน Supabase
+  const { error } = await supabase
     .from(tableName)
     .delete()
-    .eq(idCol, id)
-    .select(idCol);
+    .eq(idCol, id);
 
   if (error) {
     console.error("Delete error:", error);
     throw new Error(
       `ไม่สามารถลบข้อมูลในเมนู ${menuName}: ${error.message}`
-    );
-  }
-
-  if (!data || data.length === 0) {
-    throw new Error(
-      "ไม่พบข้อมูลที่ถูกลบ กรุณาตรวจสอบสิทธิ์การลบใน Supabase"
     );
   }
 
@@ -458,4 +452,3 @@ export async function deleteRecord(tableKey, id, user, menuName) {
   );
 
   return { success: true };
-}
