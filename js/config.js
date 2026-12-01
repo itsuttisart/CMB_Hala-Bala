@@ -37,3 +37,12 @@ export const APP_VERSION = "2.0.0";
 
 // โลโก้ (ใส่ URL ของโลโก้ที่อัปโหลดไว้ หรือใช้จาก Google Drive ชั่วคราว)
 export const LOGO_URL = "https://drive.google.com/thumbnail?id=1LW6xnX8vwRXF_K8qpE9MNfwZ3dZ8C9ef&sz=w512";
+
+// ====================== หมวดหมู่เริ่มต้น ======================
+// ใช้ร่วมกันทั้งฟอร์มในแอป (sections.js) และหน้าแอดมิน (admin.js)
+// แอดมินแก้ไขได้ที่ admin.html > หมวดหมู่ (เก็บใน app_settings ด้วยคีย์เดียวกับชื่อด้านล่าง)
+export const DEFAULT_CATEGORIES = {
+  cat_finance_income:  ["เงินบริจาค", "อื่น ๆ"],
+  cat_finance_expense: ["อาหาร/วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่น ๆ"],
+  cat_directory:       ["Harimau Rescue", "อาสาสมัคร", "ครัวหมู่บ้าน"]
+};
