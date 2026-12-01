@@ -35,8 +35,11 @@ export const STORAGE_BUCKET = "photos";
 export const APP_NAME = "CMB HALA-BALA";
 export const APP_VERSION = "2.0.0";
 
-// โลโก้ (ใส่ URL ของโลโก้ที่อัปโหลดไว้ หรือใช้จาก Google Drive ชั่วคราว)
-export const LOGO_URL = "https://drive.google.com/thumbnail?id=1LW6xnX8vwRXF_K8qpE9MNfwZ3dZ8C9ef&sz=w512";
+// เดิม:
+// export const LOGO_URL = "https://drive.google.com/thumbnail?id=1LW6xnX8vwRXF_K8qpE9MNfwZ3dZ8C9ef&sz=w512";
+
+// แก้เป็น (ใช้ไฟล์รูปใน GitHub ของเราเอง):
+export const LOGO_URL = "./icons/icon-512.png";
 
 // ====================== หมวดหมู่เริ่มต้น ======================
 // ใช้ร่วมกันทั้งฟอร์มในแอป (sections.js) และหน้าแอดมิน (admin.js)
