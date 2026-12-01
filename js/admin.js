@@ -1,6 +1,6 @@
 /** admin.js — หน้าแอดมิน: ผู้ใช้/สิทธิ์, ข้อมูล, หมวดหมู่, ตั้งค่า, Log (ตรวจสิทธิ์ที่ฝั่งฐานข้อมูลทุกครั้ง) */
 import { supabase } from "./supabase-client.js";
-import { TABLES } from "./config.js";
+import { TABLES, DEFAULT_CATEGORIES as DC } from "./config.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -94,11 +94,11 @@ async function viewSettings() {
 }
 
 // ---------- Categories ----------
-// หมายเหตุ: ค่า def เป็นหมวดตัวอย่าง ควรแก้ให้ตรงกับหมวดที่ฟอร์มในแอปใช้อยู่จริงก่อนกดบันทึกครั้งแรก
+// ค่า def ดึงจาก config.js (DEFAULT_CATEGORIES) ซึ่งเป็นชุดเดียวกับที่ฟอร์มในแอปใช้ จึงไม่ต้องแก้ให้ตรงกันเอง
 const CATS = {
-  cat_finance_income:  { label: "💰 หมวดรายรับ",          def: ["เงินบริจาค", "เงินสนับสนุน", "อื่นๆ"] },
-  cat_finance_expense: { label: "💸 หมวดรายจ่าย",         def: ["วัตถุดิบ", "เชื้อเพลิง", "อุปกรณ์", "อื่นๆ"] },
-  cat_directory:       { label: "📇 หมวดรายชื่อเครือข่าย", def: ["ทีมกู้ภัย", "ครัวกลาง", "เยาวชน", "อื่นๆ"] },
+  cat_finance_income:  { label: "💰 หมวดรายรับ",          def: DC.cat_finance_income },
+  cat_finance_expense: { label: "💸 หมวดรายจ่าย",         def: DC.cat_finance_expense },
+  cat_directory:       { label: "📇 หมวดรายชื่อเครือข่าย", def: DC.cat_directory },
 };
 let CATDATA = {};
 
@@ -110,7 +110,11 @@ async function loadCats() {
     catch { CATDATA[k] = [...c.def]; }
   }
 }
-const saveCat = k => rpc("admin_set_setting", { p_key: k, p_value: JSON.stringify(CATDATA[k]) });
+// บันทึกลงฐานข้อมูลก่อน แล้วค่อยอัปเดตในหน้าจอ (ถ้าบันทึกไม่สำเร็จ รายการจะไม่ค้างอยู่ในหน้าจอ)
+async function saveCat(k, list) {
+  await rpc("admin_set_setting", { p_key: k, p_value: JSON.stringify(list) });
+  CATDATA[k] = list;
+}
 
 async function viewCats() {
   await loadCats();
@@ -170,7 +174,7 @@ document.addEventListener("click", async e => {
       const n = await catPrompt("เพิ่มหมวดหมู่");
       if (n) {
         if (CATDATA[k].includes(n)) throw new Error("มีหมวดหมู่นี้อยู่แล้ว");
-        CATDATA[k].push(n); await saveCat(k); toast("เพิ่มแล้ว"); viewCats();
+        await saveCat(k, [...CATDATA[k], n]); toast("เพิ่มแล้ว"); viewCats();
       }
     }
     else if (a === "cedit") {
@@ -178,12 +182,12 @@ document.addEventListener("click", async e => {
       const n = await catPrompt("แก้ไขหมวดหมู่", old);
       if (n && n !== old) {
         if (CATDATA[k].includes(n)) throw new Error("มีหมวดหมู่นี้อยู่แล้ว");
-        CATDATA[k][+i] = n; await saveCat(k); toast("แก้ไขแล้ว"); viewCats();
+        await saveCat(k, CATDATA[k].map((x, j) => (j === +i ? n : x))); toast("แก้ไขแล้ว"); viewCats();
       }
     }
     else if (a === "cdel") {
       if (await ask("ลบหมวดหมู่นี้?", "รายการเก่าที่ใช้หมวดนี้จะไม่ถูกลบ", "ลบ")) {
-        CATDATA[k].splice(+i, 1); await saveCat(k); toast("ลบแล้ว"); viewCats();
+        await saveCat(k, CATDATA[k].filter((_, j) => j !== +i)); toast("ลบแล้ว"); viewCats();
       }
     }
   } catch (err) { fail(err); }
