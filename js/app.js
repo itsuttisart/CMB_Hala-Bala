@@ -34,7 +34,8 @@ import {
   closeModal
 } from "./ui.js";
 import { formatMoney } from "./utils.js";
-import { initSections, renderAll, openAdmin } from "./sections.js";
+import { initSections, renderAll, openAdmin, setCategories } from "./sections.js";
+import { startRealtime, stopRealtime, notifyState, enableNotifications, showSystemNotification } from "./realtime.js";
 
 // ข้อมูลทั้งหมดของแอป
 let appData = {
@@ -58,12 +59,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   bindAuthForms();
   bindGlobalEvents();
 
+  // service worker: จำเป็นต่อการติดตั้งลงหน้าจอโฮมและการแจ้งเตือนของระบบ (ต้องเปิดผ่าน https หรือ localhost)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW:", e));
+
   const savedUser = loadUserFromStorage();
   if (savedUser) {
     setCurrentUser(savedUser);
     showMainApp();
     updateHeaderUser();
+    startLive();
     await refreshAllData();
+    openSectionFromHash();
   } else {
     showAuthScreen();
   }
@@ -85,6 +91,7 @@ function bindAuthForms() {
         setCurrentUser(res.user);
         showMainApp();
         updateHeaderUser();
+        startLive();
         await refreshAllData();
         showToast("เข้าสู่ระบบสำเร็จ");
         if (res.user.level === "admin") sessionStorage.setItem("cmb_adm", String(phone).trim() + "|" + String(pin).trim());
@@ -130,6 +137,7 @@ function bindGlobalEvents() {
   // ปุ่ม Logout
   window.handleLogout = async () => {
     if (await confirmBox("ต้องการออกจากระบบใช่หรือไม่?", "ออกจากระบบ", "ออกจากระบบ")) {
+      stopRealtime();
       logout();
       sessionStorage.removeItem("cmb_adm");
       showAuthScreen();
@@ -154,6 +162,7 @@ function bindGlobalEvents() {
     openSection(id, titles[id] || id);
   };
 
+  window.toggleNotify = toggleNotify;
   window.openAdmin = openAdmin;
   window.goHome = goHome;
   window.refreshAllData = refreshAllData;
@@ -215,6 +224,7 @@ async function loadAnnouncement() {
   const { data } = await supabase.rpc("get_public_settings");
   const el = document.getElementById("announceBox");
   if (el && data) { el.innerText = data.announcement || ""; el.classList.toggle("hidden", !data.announcement); }
+  if (data) setCategories(data);   // หมวดหมู่ที่แอดมินตั้งไว้ → ใช้ในฟอร์มบัญชี/รายชื่อ
 }
 
 /** ซ่อนเมนูที่ผู้ใช้ไม่มีสิทธิ์ (ว่าง = ทุกเมนู) */
@@ -234,6 +244,48 @@ function updateHeaderUser() {
   if (el && user) {
     el.innerText = `${user.name} • ${user.role}`;
   }
+}
+
+// ====================== REALTIME / NOTIFICATIONS ======================
+const SECTION_TITLES = { board: 1, report: 1, accept: 1, cooking: 1, finance: 1, summary: 1, directory: 1 };
+
+/** เริ่มรับข้อมูลสด: ข้อมูลเปลี่ยนที่ไหน หน้านี้อัปเดตเอง และแจ้งเตือนเมื่อมีคนแจ้งภารกิจใหม่ */
+function startLive() {
+  startRealtime({
+    getUser: getCurrentUser,
+    onChange: () => refreshAllData(false),
+    onOpenSection: id => { if (SECTION_TITLES[id]) window.openSection(id); }
+  });
+  updateNotifyBtn();
+}
+
+/** แตะแจ้งเตือนตอนแอปปิดอยู่ → เปิดมาแล้วพาไปหน้านั้น (index.html#accept) */
+function openSectionFromHash() {
+  const id = location.hash.replace("#", "");
+  if (SECTION_TITLES[id]) window.openSection(id);
+}
+
+function updateNotifyBtn() {
+  const b = document.getElementById("notifyBtn");
+  if (b) b.textContent = notifyState() === "granted" ? "🔔" : "🔕";
+}
+
+async function toggleNotify() {
+  const st = notifyState();
+  if (st === "unsupported") {
+    return alertBox("เบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนของระบบ บน iPhone (iOS 16.4 ขึ้นไป) ให้กด แชร์ > เพิ่มไปยังหน้าจอโฮม แล้วเปิดแอปจากไอคอนก่อน จึงจะเปิดการแจ้งเตือนได้ ระหว่างนี้ถ้าเปิดแอปค้างไว้ จะยังมีเสียงและแถบเตือนในแอปตามปกติ", "ยังเปิดแจ้งเตือนไม่ได้", "info");
+  }
+  if (st === "denied") {
+    return alertBox("การแจ้งเตือนถูกปิดไว้ในเบราว์เซอร์ ต้องเปิดเองที่การตั้งค่าไซต์ (ไอคอนแม่กุญแจข้างที่อยู่เว็บ หรือ ตั้งค่า > การแจ้งเตือน) แล้วโหลดหน้าใหม่", "การแจ้งเตือนถูกปิดอยู่", "info");
+  }
+  if (st === "default") {
+    const r = await enableNotifications();
+    updateNotifyBtn();
+    if (r !== "granted") return showToast("ยังไม่ได้เปิดการแจ้งเตือน", 2500, "info");
+  }
+  // เปิดอยู่แล้ว (หรือเพิ่งอนุญาต) → ส่งแจ้งเตือนทดสอบ
+  const ok = await showSystemNotification("✅ เปิดการแจ้งเตือนแล้ว", "ถ้ามีคนแจ้งภารกิจใหม่ จะเตือนที่นี่", { tag: "cmb-test" });
+  showToast(ok ? "ส่งแจ้งเตือนทดสอบแล้ว" : "เปิดสิทธิ์แล้ว แต่ส่งแจ้งเตือนทดสอบไม่สำเร็จ (ตรวจว่าเปิดผ่าน https)", 3500, ok ? "success" : "warning");
 }
 
 // Export สำหรับใช้ใน HTML (onclick)
