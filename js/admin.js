@@ -228,5 +228,16 @@ document.addEventListener("click", async e => {
         await saveCat(k, CATDATA[k].filter((_, j) => j !== +i)); toast("ลบแล้ว"); viewCats();
       }
     }
+    else if (a === "bsend") {
+      const p_level = $("b_level").value, p_title = $("b_title").value.trim(), p_message = $("b_msg").value.trim(), p_sender = $("b_sender").value.trim();
+      if (!p_title || !p_message) throw new Error("กรุณากรอกหัวข้อและข้อความแจ้งเตือน");
+      if (await ask("ส่ง Broadcast เร่งด่วนทันที?", "ข้อความจะเด้งแจ้งเตือนพร้อมเสียงไปยังทุกเครื่องที่เปิดระบบอยู่", "ส่งทันที")) {
+        await rpc("admin_send_broadcast", { p_level, p_title, p_message, p_sender });
+        toast("ส่ง Broadcast เรียบร้อยแล้ว");
+        viewBroadcast();
+      }
+    }
+  } catch (err) { fail(err); }
+});
   } catch (err) { fail(err); }
 });
