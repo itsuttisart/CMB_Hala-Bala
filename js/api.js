@@ -452,3 +452,4 @@ export async function deleteRecord(tableKey, id, user, menuName) {
   );
 
   return { success: true };
+}
