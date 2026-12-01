@@ -258,6 +258,7 @@ function startLive() {
     onOpenSection: id => { if (SECTION_TITLES[id]) window.openSection(id); }
   });
   updateNotifyBtn();
+  checkLatestBroadcast();
 }
 
 /** แตะแจ้งเตือนตอนแอปปิดอยู่ → เปิดมาแล้วพาไปหน้านั้น (index.html#accept) */
