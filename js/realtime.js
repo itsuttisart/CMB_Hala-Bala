@@ -6,32 +6,74 @@ import { TABLES } from "./config.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let channel = null, refreshTimer = null, opts = null, wasDown = false;
+let channel = null, refreshTimer = null, pollTimer = null, opts = null, wasDown = false;
 const BC_KEY = "cmb_last_bc_id";
+const BC_TIME_KEY = "cmb_last_bc_at";
 
-// ---------- เสียงเตือน ----------
+// ---------- เสียงเตือน (Web Audio API + WAV fallback) ----------
 let audioCtx = null;
-const unlockAudio = () => {
-  try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch { /* ไม่รองรับ */ }
-};
-["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, unlockAudio, { once: true, passive: true }));
 
-function playTones(pattern) {
+function makeBeepWavUrl(freq = 960, durSec = 0.22) {
+  const sr = 22050, len = Math.floor(sr * durSec);
+  const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) {
+    const env = Math.min(1, i / 200) * Math.min(1, (len - i) / 400);
+    v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * (i / sr)) * 0.45 * env * 32767, true);
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return "data:audio/wav;base64," + btoa(bin);
+}
+const BEEP_WAV = makeBeepWavUrl(980, 0.25);
+
+export async function unlockSound(playTest = false) {
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx.resume?.();
-    if (audioCtx.state !== "running") return;
-    const t = audioCtx.currentTime;
-    pattern.forEach(([delay, freq, dur]) => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = "sine"; o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, t + delay);
-      g.gain.exponentialRampToValueAtTime(0.35, t + delay + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(t + delay); o.stop(t + delay + dur + 0.02);
-    });
-  } catch { /* เล่นเสียงไม่ได้ ข้ามไป */ }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state !== "running") await audioCtx.resume();
+    }
+    if (playTest) await playTones([[0, 880, 0.12], [0.14, 1175, 0.16]]);
+  } catch { /* ข้ามถ้าเบราว์เซอร์บล็อก */ }
+}
+
+const onGesture = () => { if (!audioCtx || audioCtx.state !== "running") unlockSound(false); };
+["pointerdown", "touchstart", "click", "keydown"].forEach(ev =>
+  document.addEventListener(ev, onGesture, { passive: true })
+);
+
+async function playTones(pattern) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state !== "running") await audioCtx.resume();
+      if (audioCtx.state === "running") {
+        const t = audioCtx.currentTime;
+        pattern.forEach(([delay, freq, dur]) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, t + delay);
+          g.gain.exponentialRampToValueAtTime(0.45, t + delay + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+          o.connect(g).connect(audioCtx.destination);
+          o.start(t + delay); o.stop(t + delay + dur + 0.02);
+        });
+        return;
+      }
+    }
+  } catch { /* fallback ด้านล่าง */ }
+  try {
+    const a = new Audio(BEEP_WAV);
+    a.volume = 0.85;
+    await a.play();
+  } catch { /* ยังไม่ถูกปลดล็อกด้วย gesture */ }
 }
 
 const beep = () => playTones([[0, 880, 0.22], [0.28, 880, 0.22]]);
@@ -44,20 +86,25 @@ const urgentBeep = () => playTones([
 export const notifyState = () => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
 
 export async function enableNotifications() {
+  await unlockSound(false);
   if (notifyState() === "unsupported") return "unsupported";
   if (Notification.permission === "default") await Notification.requestPermission();
   return notifyState();
 }
 
 export async function showSystemNotification(title, body, data = {}) {
-  if (notifyState() !== "granted" || !("serviceWorker" in navigator)) return false;
+  if (notifyState() !== "granted") return false;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, {
-      body, data, tag: data.tag || "cmb-alert", renotify: true,
-      requireInteraction: Boolean(data.requireInteraction),
-      icon: "icons/icon-192.png", badge: "icons/icon-192.png", vibrate: [200, 100, 200]
-    });
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, {
+        body, data, tag: data.tag || "cmb-alert", renotify: true,
+        requireInteraction: Boolean(data.requireInteraction),
+        icon: "icons/icon-192.png", badge: "icons/icon-192.png", vibrate: [200, 100, 200]
+      });
+      return true;
+    }
+    new Notification(title, { body, icon: "icons/icon-192.png", tag: data.tag || "cmb-alert" });
     return true;
   } catch (e) { console.warn("Notification error:", e); return false; }
 }
@@ -81,9 +128,10 @@ function alertNewMission(m) {
   beep();
   navigator.vibrate?.([200, 100, 200]);
 
-  if (document.hidden) {
+  if (document.hidden || !document.hasFocus()) {
     showSystemNotification(title, body, { section: "accept", tag: "mission-" + m["รหัสภารกิจ"] });
-  } else if (window.Swal) {
+  }
+  if (!document.hidden && window.Swal) {
     Swal.fire({
       toast: true, position: "top", icon: "warning", title: esc(title), text: body,
       showConfirmButton: false, timer: 12000, timerProgressBar: true, heightAuto: false,
@@ -96,9 +144,16 @@ function alertNewMission(m) {
 function alertBroadcast(b) {
   const user = opts?.getUser?.();
   if (!user || !b?.message) return;
+
   const id = Number(b.id || 0);
-  if (id && id <= Number(localStorage.getItem(BC_KEY) || 0)) return;
+  const createdAt = b.created_at ? new Date(b.created_at).getTime() : 0;
+  const lastId = Number(localStorage.getItem(BC_KEY) || 0);
+  const lastAt = Number(localStorage.getItem(BC_TIME_KEY) || 0);
+
+  if (id && id === lastId) return;
+  if (id && id < lastId && createdAt <= lastAt) return;
   if (id) localStorage.setItem(BC_KEY, String(id));
+  if (createdAt) localStorage.setItem(BC_TIME_KEY, String(createdAt));
 
   const lvlMap = {
     urgent:  { badge: "🚨 แจ้งเตือนสถานการณ์เร่งด่วน!", icon: "error",   btn: "#dc2626" },
@@ -106,14 +161,12 @@ function alertBroadcast(b) {
     info:    { badge: "📢 ประกาศด่วนจากศูนย์ปฏิบัติการ",   icon: "info",    btn: "#15803d" }
   };
   const cfg = lvlMap[b.level] || lvlMap.urgent;
-  const title = `${cfg.badge}`;
   const timeStr = b.created_at ? new Date(b.created_at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "";
-  const fullBody = `${b.title || ""}\n${b.message}`;
 
   urgentBeep();
   navigator.vibrate?.([400, 150, 400, 150, 400]);
 
-  if (document.hidden) {
+  if (document.hidden || !document.hasFocus()) {
     showSystemNotification(`${b.level === "urgent" ? "🚨" : "📢"} ${b.title || "แจ้งเตือนเร่งด่วน"}`, b.message, {
       tag: "urgent-" + (id || Date.now()),
       requireInteraction: true
@@ -123,7 +176,7 @@ function alertBroadcast(b) {
   if (window.Swal) {
     Swal.fire({
       icon: cfg.icon,
-      title: esc(title),
+      title: esc(cfg.badge),
       html: `<div class="text-left space-y-2 text-sm">
         <p class="font-bold text-base text-slate-800">${esc(b.title)}</p>
         <p class="text-slate-700 whitespace-pre-line">${esc(b.message)}</p>
@@ -138,17 +191,17 @@ function alertBroadcast(b) {
   }
 }
 
-/** ตรวจสอบ Broadcast เร่งด่วนล่าสุด (ย้อนหลัง 12 ชม.) เผื่อผู้ใช้เพิ่งเปิดแอปหลังส่งประกาศ */
+/** ตรวจสอบ Broadcast เร่งด่วนล่าสุด (ย้อนหลัง 12 ชม.) */
 export async function checkLatestBroadcast() {
   try {
     const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("urgent_broadcasts")
       .select("*")
       .gte("created_at", since)
       .order("id", { ascending: false })
       .limit(1);
-    if (data?.[0]) alertBroadcast(data[0]);
+    if (!error && data?.[0]) alertBroadcast(data[0]);
   } catch (e) {
     console.warn("Broadcast check error:", e);
   }
@@ -193,12 +246,15 @@ export function startRealtime(o) {
     if (status === "SUBSCRIBED") { setLive(true); if (wasDown) { wasDown = false; scheduleRefresh(); checkLatestBroadcast(); } }
     else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) { wasDown = true; setLive(false); }
   });
+  pollTimer = setInterval(() => { if (!document.hidden) checkLatestBroadcast(); }, 25000);
   document.addEventListener("visibilitychange", onVisible);
   navigator.serviceWorker?.addEventListener("message", onSwMessage);
 }
 
 export function stopRealtime() {
   clearTimeout(refreshTimer);
+  clearInterval(pollTimer);
+  pollTimer = null;
   document.removeEventListener("visibilitychange", onVisible);
   navigator.serviceWorker?.removeEventListener("message", onSwMessage);
   if (channel) supabase.removeChannel(channel);
