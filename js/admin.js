@@ -142,46 +142,21 @@ async function catPrompt(title, value = "") {
 // ---------- Logs ----------
 async function viewLogs() {
   const L = (await rpc("admin_list_logs", { p_limit: 200 })).logs;
-  $("admBody").innerHTML = `<div class="space-y-2">${L.map(x => `<div class="${card} text-xs"><b>${esc(x.u)}</b> • ${esc(x.m)} • ${esc(x.a)}<br><span class="text-slate-500">${esc(x.d)}</span><br><span class="text-slate-400">${esc(x.t)}</span></div>`).join("") || "<p class='text-center text-slate-400'>ไม่มี Log</p>"}</div>`;
+  $("admBody").innerHTML = `<div class="space-y-2">${L.length ? `<button data-a="lclear" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold">🗑️ ล้าง Log ทดสอบทั้งหมด</button>` : ""}${L.map(x => `<div class="${card} text-xs"><b>${esc(x.u)}</b> • ${esc(x.m)} • ${esc(x.a)}<br><span class="text-slate-500">${esc(x.d)}</span><br><span class="text-slate-400">${esc(x.t)}</span></div>`).join("") || "<p class='text-center text-slate-400'>ไม่มี Log</p>"}</div>`;
 }
 
 // ---------- Broadcast ----------
-async function viewBroadcast() {
-  const { data: list, error } = await supabase.from("urgent_broadcasts").select("*").order("id", { ascending: false }).limit(15);
-  if (error) throw error;
-  const lvlBadge = { urgent: ["ด่วนที่สุด", "bg-rose-100 text-rose-700"], warning: ["เฝ้าระวัง", "bg-amber-100 text-amber-700"], info: ["ประกาศด่วน", "bg-emerald-100 text-emerald-700"] };
-  $("admBody").innerHTML = `<div class="space-y-3">
-    <div class="${card} space-y-3 border-rose-200">
-      <p class="font-bold text-sm text-rose-700">🚨 ส่ง Broadcast แจ้งเตือนสถานการณ์เร่งด่วน</p>
-      <div><label class="text-xs font-semibold">ระดับความเร่งด่วน</label>
-        <select id="b_level" class="${IN} bg-white mt-1">
-          <option value="urgent">🚨 ด่วนที่สุด (อพยพ / เหตุวิกฤต)</option>
-          <option value="warning">⚠️ เฝ้าระวัง (ระดับน้ำเพิ่ม / เตรียมพร้อม)</option>
-          <option value="info">📢 ประกาศด่วนจากศูนย์ปฏิบัติการ</option>
-        </select>
-      </div>
-      <div><label class="text-xs font-semibold">หัวข้อแจ้งเตือน</label>
-        <input id="b_title" class="${IN} mt-1" placeholder="เช่น แจ้งเตือนน้ำป่าไหลหลาก ด่วน!" />
-      </div>
-      <div><label class="text-xs font-semibold">ข้อความรายละเอียด</label>
-        <textarea id="b_msg" rows="3" class="${IN} mt-1" placeholder="ระบุพื้นที่ สถานการณ์ และสิ่งที่ทีม/ชาวบ้านต้องปฏิบัติ"></textarea>
-      </div>
-      <div><label class="text-xs font-semibold">ผู้ส่ง / หน่วยงาน</label>
-        <input id="b_sender" class="${IN} mt-1" value="ศูนย์ปฏิบัติการ CMB HALA-BALA" />
-      </div>
-      <button data-a="bsend" class="w-full py-3 rounded-xl bg-rose-600 text-white font-semibold text-sm active:scale-98">🚨 ส่ง Broadcast แจ้งเตือนทุกเครื่องทันที</button>
-    </div>
-    <p class="text-xs text-slate-500">ประวัติการส่งล่าสุด (${list.length})</p>
-    ${list.map(b => {
+${list.map(b => {
       const st = lvlBadge[b.level] || lvlBadge.urgent;
       return `<div class="${card} text-xs space-y-1">
         <div class="flex justify-between items-center gap-2"><b class="text-sm">${esc(b.title)}</b><span class="px-2 py-0.5 rounded-full font-semibold ${st[1]}">${st[0]}</span></div>
         <p class="text-slate-600 whitespace-pre-line">${esc(b.message)}</p>
-        <p class="text-slate-400">${esc(b.sender)} • ${new Date(b.created_at).toLocaleString("th-TH")}</p>
+        <div class="flex items-center justify-between pt-1">
+          <p class="text-slate-400">${esc(b.sender)} • ${new Date(b.created_at).toLocaleString("th-TH")}</p>
+          <button data-a="bdel" data-id="${esc(b.id)}" class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-lg font-semibold">ลบ</button>
+        </div>
       </div>`;
     }).join("") || "<p class='text-center text-xs text-slate-400'>ยังไม่มีประวัติ Broadcast</p>"}
-  </div>`;
-}
 
 // ---------- Events ----------
 document.addEventListener("click", async e => {
