@@ -6,8 +6,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// จำเป็นเพื่อให้เบราว์เซอร์รองรับการติดตั้งลงหน้าจอหลัก (PWA) โดยไม่แคชทับโค้ดใหม่
+// ปล่อยผ่าน request ตามปกติ (รองรับ PWA install โดยไม่แคชทับโค้ดใหม่ และไม่ทำ API ภายนอกพัง)
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   event.respondWith(fetch(event.request));
 });
 
@@ -19,10 +22,10 @@ self.addEventListener("notificationclick", (event) => {
   const targetUrl = section ? `./index.html#${section}` : "./index.html";
 
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
         if ("focus" in client) {
-          client.focus();
+          await client.focus();
           if (section) client.postMessage({ type: "open-section", section });
           return;
         }
