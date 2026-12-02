@@ -272,8 +272,10 @@ function updateNotifyBtn() {
 }
 
 async function toggleNotify() {
+  await unlockSound(false);
   const st = notifyState();
   if (st === "unsupported") {
+    await unlockSound(true);
     return alertBox("เบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนของระบบ บน iPhone (iOS 16.4 ขึ้นไป) ให้กด แชร์ > เพิ่มไปยังหน้าจอโฮม แล้วเปิดแอปจากไอคอนก่อน จึงจะเปิดการแจ้งเตือนได้ ระหว่างนี้ถ้าเปิดแอปค้างไว้ จะยังมีเสียงและแถบเตือนในแอปตามปกติ", "ยังเปิดแจ้งเตือนไม่ได้", "info");
   }
   if (st === "denied") {
@@ -284,9 +286,9 @@ async function toggleNotify() {
     updateNotifyBtn();
     if (r !== "granted") return showToast("ยังไม่ได้เปิดการแจ้งเตือน", 2500, "info");
   }
-  // เปิดอยู่แล้ว (หรือเพิ่งอนุญาต) → ส่งแจ้งเตือนทดสอบ
+  await unlockSound(true);
   const ok = await showSystemNotification("✅ เปิดการแจ้งเตือนแล้ว", "ถ้ามีคนแจ้งภารกิจใหม่ จะเตือนที่นี่", { tag: "cmb-test" });
-  showToast(ok ? "ส่งแจ้งเตือนทดสอบแล้ว" : "เปิดสิทธิ์แล้ว แต่ส่งแจ้งเตือนทดสอบไม่สำเร็จ (ตรวจว่าเปิดผ่าน https)", 3500, ok ? "success" : "warning");
+  showToast(ok ? "ส่งแจ้งเตือนทดสอบพร้อมเสียงแล้ว" : "เปิดเสียงเตือนในแอปแล้ว (ส่งแจ้งเตือนระบบไม่สำเร็จ ตรวจสิทธิ์ https)", 3500, ok ? "success" : "warning");
 }
 
 // Export สำหรับใช้ใน HTML (onclick)
