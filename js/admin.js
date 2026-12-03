@@ -146,7 +146,16 @@ async function viewLogs() {
 }
 
 // ---------- Broadcast ----------
-${list.map(b => {
+async function viewBroadcast() {
+  const list = (await rpc("admin_list_broadcasts")).list || [];
+  const lvlBadge = { urgent: ["ด่วนมาก", "bg-rose-100 text-rose-700"], warning: ["เฝ้าระวัง", "bg-amber-100 text-amber-700"], info: ["ประกาศ", "bg-emerald-100 text-emerald-700"] };
+  $("admBody").innerHTML = `<div class="space-y-3"><div class="${card} space-y-2">
+    <select id="b_level" class="${IN} bg-white"><option value="urgent">🚨 เร่งด่วน</option><option value="warning">⚠️ เฝ้าระวัง</option><option value="info">📢 ประกาศ</option></select>
+    <input id="b_title" class="${IN}" placeholder="หัวข้อ"><textarea id="b_msg" rows="3" class="${IN}" placeholder="ข้อความแจ้งเตือน"></textarea>
+    <input id="b_sender" class="${IN}" placeholder="ผู้ส่ง (เว้นว่าง = ศูนย์ประสานงาน)">
+    <button data-a="bsend" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">ส่ง Broadcast</button></div>
+  <div class="space-y-2">
+  ${list.map(b => {
       const st = lvlBadge[b.level] || lvlBadge.urgent;
       return `<div class="${card} text-xs space-y-1">
         <div class="flex justify-between items-center gap-2"><b class="text-sm">${esc(b.title)}</b><span class="px-2 py-0.5 rounded-full font-semibold ${st[1]}">${st[0]}</span></div>
@@ -156,7 +165,8 @@ ${list.map(b => {
           <button data-a="bdel" data-id="${esc(b.id)}" class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-lg font-semibold">ลบ</button>
         </div>
       </div>`;
-    }).join("") || "<p class='text-center text-xs text-slate-400'>ยังไม่มีประวัติ Broadcast</p>"}
+    }).join("") || "<p class='text-center text-xs text-slate-400'>ยังไม่มีประวัติ Broadcast</p>"}</div></div>`;
+}
 
 // ---------- Events ----------
 document.addEventListener("click", async e => {
@@ -170,6 +180,9 @@ document.addEventListener("click", async e => {
     else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
     else if (a === "urej") { if (await ask("ปฏิเสธคำขอนี้?", "ระบบจะลบบัญชี ผู้สมัครต้องสมัครใหม่", "ปฏิเสธ")) { await rpc("admin_delete_user", { p_id: id }); toast("ปฏิเสธแล้ว"); viewUsers(); } }
     else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
+    else if (a === "ddel") {
+      if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_row", { p_table: dataTable, p_id: id }); toast("ลบแล้ว"); viewData(); }
+    }
     else if (a === "bdel") {
       if (await ask("ลบ Broadcast นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) {
         await rpc("admin_delete_broadcast", { p_id: Number(id) });
