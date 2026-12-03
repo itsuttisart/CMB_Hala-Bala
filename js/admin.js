@@ -62,7 +62,7 @@ async function userForm(u = {}) {
   const { value: v } = await Swal.fire({ ...SW, title: u.id ? "แก้ไขผู้ใช้" : "เพิ่มผู้ใช้", showCancelButton: true, confirmButtonText: "บันทึก", cancelButtonText: "ยกเลิก", width: 420,
     html: `<div class="text-left space-y-2 text-sm"><input id="u_name" class="${IN}" placeholder="ชื่อ-นามสกุล" value="${esc(u.name)}"><input id="u_phone" class="${IN}" placeholder="เบอร์โทร" value="${esc(u.phone)}">
     <select id="u_role" class="${IN}">${ROLES.map(r => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>
-    <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option><option value="admin" ${u.level === "admin" ? "selected" : ""}>ผู้ดูแลระบบ (เข้าหน้าแอดมินได้)</option></select>
+    <select id="u_level" class="${IN}"><option value="member" ${u.level !== "viewer" && u.level !== "admin" ? "selected" : ""}>สมาชิก (เพิ่ม/แก้ไข/ลบได้)</option><option value="viewer" ${u.level === "viewer" ? "selected" : ""}>ดูอย่างเดียว</option><option value="admin" ${u.level === "admin" ? "selected" : ""}>ผู้ดูแลระบบ (เข้าหน้าแอดมินได้)</option></select>
     <select id="u_status" class="${IN}"><option value="active" ${!u.status || u.status === "active" ? "selected" : ""}>ใช้งานได้</option><option value="pending" ${u.status === "pending" ? "selected" : ""}>รออนุมัติ</option><option value="suspended" ${u.status === "suspended" ? "selected" : ""}>ระงับบัญชี</option></select>
     <input id="u_pin" type="password" inputmode="numeric" maxlength="6" class="${IN}" placeholder="${u.id ? "PIN ใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "PIN 4-6 หลัก"}" autocomplete="new-password">
     <p class="text-xs font-semibold pt-1">เมนูที่เข้าได้ (ไม่เลือก = ทุกเมนู)</p><div class="grid grid-cols-2 gap-1">${Object.entries(MENUS).map(([k, l]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="u_menu" value="${k}" ${menus.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div></div>`,
@@ -170,12 +170,16 @@ document.addEventListener("click", async e => {
     else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
     else if (a === "urej") { if (await ask("ปฏิเสธคำขอนี้?", "ระบบจะลบบัญชี ผู้สมัครต้องสมัครใหม่", "ปฏิเสธ")) { await rpc("admin_delete_user", { p_id: id }); toast("ปฏิเสธแล้ว"); viewUsers(); } }
     else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
-    else if (a === "ddel") {
-      if (await ask("ลบแถวนี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) {
-        const { data: del, error } = await supabase.from(TABLES[dataTable]).delete().eq(DATA[dataTable], id).select();
-        if (error) throw error;
-        if (!del || !del.length) throw new Error("ไม่มีแถวถูกลบ (อาจไม่มีสิทธิ์ หรือรหัสแถวไม่ตรง)");
-        toast("ลบแล้ว"); viewData();
+    else if (a === "bdel") {
+      if (await ask("ลบ Broadcast นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) {
+        await rpc("admin_delete_broadcast", { p_id: Number(id) });
+        toast("ลบ Broadcast แล้ว"); viewBroadcast();
+      }
+    }
+    else if (a === "lclear") {
+      if (await ask("ล้าง Log ทั้งหมด?", "ลบประวัติการใช้งานทั้งหมด", "ล้าง Log")) {
+        await rpc("admin_clear_logs");
+        toast("ล้าง Log แล้ว"); viewLogs();
       }
     }
     else if (a === "ssave") { await rpc("admin_set_setting", { p_key: "registration_open", p_value: $("s_reg").value }); await rpc("admin_set_setting", { p_key: "announcement", p_value: $("s_ann").value.trim() }); toast("บันทึกแล้ว"); }
