@@ -55,7 +55,7 @@ async function viewUsers() {
   <div class="text-right text-[10px] space-y-1"><span class="px-2 py-0.5 rounded-full ${(ST[m.status] || ST.active)[1]}">${(ST[m.status] || ST.active)[0]}</span><br><span class="px-2 py-0.5 rounded-full bg-slate-100">${{ viewer: "ดูอย่างเดียว", admin: "ผู้ดูแล" }[m.level] || "สมาชิก"}</span></div></div>
   <p class="text-[11px] text-slate-500 mt-1">เมนู: ${m.menus ? m.menus.split(",").map(k => MENUS[k] || k).join(", ") : "ทุกเมนู"}</p>
   <p class="text-[11px] text-slate-500">🔑 ${m.has_pin ? "ตั้ง PIN แล้ว" : "<b class='text-rose-600'>ยังไม่ได้ตั้ง PIN</b>"}${m.pin_updated_at ? ` • เปลี่ยนล่าสุด ${esc(m.pin_updated_at)}` : ""}</p>
-  <div class="flex gap-2 mt-2 text-xs font-semibold">${m.status === "pending" ? `<button data-a="uok" data-id="${esc(m.id)}" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">✔ อนุมัติ</button><button data-a="urej" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">✖ ปฏิเสธ</button>` : ""}<button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
+  <div class="flex gap-2 mt-2 text-xs font-semibold">${m.status === "pending" ? `<button data-a="uok" data-id="${esc(m.id)}" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">✔ อนุมัติ</button><button data-a="urej" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">✖ ปฏิเสธ</button>` : ""}<button data-a="upin" data-id="${esc(m.id)}" class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg">🔑 รีเซ็ต PIN</button><button data-a="uedit" data-id="${esc(m.id)}" class="bg-slate-100 px-3 py-1.5 rounded-lg">แก้ไข</button><button data-a="udel" data-id="${esc(m.id)}" class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg">ลบ</button></div></div>`).join("")}</div>`;
 }
 async function userForm(u = {}) {
   const menus = (u.menus || "").split(",").filter(Boolean);
@@ -177,6 +177,15 @@ document.addEventListener("click", async e => {
     const { a, id, k, i } = t.dataset;
     if (a === "uadd") await userForm();
     else if (a === "uedit") await userForm(MEMBERS.find(m => m.id === id));
+    else if (a === "upin") {
+      const m = MEMBERS.find(x => x.id === id);
+      if (await ask("รีเซ็ต PIN ของ " + (m?.name || "") + "?", "ระบบจะสุ่ม PIN ใหม่ 6 หลักและแสดงให้เห็นครั้งเดียว", "รีเซ็ต")) {
+        const np = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await rpc("admin_reset_pin", { p_id: id, p_new_pin: np });
+        await Swal.fire({ ...SW, icon: "success", title: "PIN ใหม่", html: `<div class="text-3xl font-bold tracking-widest">${np}</div><p class="text-xs text-slate-500 mt-2">แจ้งสมาชิก แล้วให้เปลี่ยนเอง — ปิดหน้านี้แล้วจะดูอีกไม่ได้</p>` });
+        viewUsers();
+      }
+    }
     else if (a === "uok") { await rpc("admin_set_status", { p_id: id, p_status: "active" }); toast("อนุมัติแล้ว"); viewUsers(); }
     else if (a === "urej") { if (await ask("ปฏิเสธคำขอนี้?", "ระบบจะลบบัญชี ผู้สมัครต้องสมัครใหม่", "ปฏิเสธ")) { await rpc("admin_delete_user", { p_id: id }); toast("ปฏิเสธแล้ว"); viewUsers(); } }
     else if (a === "udel") { if (await ask("ลบผู้ใช้นี้?", "ลบแล้วกู้คืนไม่ได้", "ลบ")) { await rpc("admin_delete_user", { p_id: id }); toast("ลบแล้ว"); viewUsers(); } }
