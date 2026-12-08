@@ -76,7 +76,12 @@ do $$ declare t text; begin
 
 create or replace function norm_phone(p text) returns text language sql immutable as
 $$ select ltrim(regexp_replace(coalesce(p,''),'\D','','g'),'0') $$;
-create unique index if not exists users_phone_uq on "ผู้ใช้งานระบบ"(norm_phone("เบอร์โทร"));
+-- ถ้ามีเบอร์ซ้ำอยู่แล้ว จะสร้าง index ไม่ได้ → ข้ามพร้อมแจ้งเตือน (ไม่ให้สคริปต์ล้มทั้งไฟล์) แล้วให้ลบเบอร์ซ้ำตามคำสั่งท้ายไฟล์
+do $$ begin
+  create unique index if not exists users_phone_uq on "ผู้ใช้งานระบบ"(norm_phone("เบอร์โทร"));
+exception when unique_violation then
+  raise notice 'ข้ามการสร้าง users_phone_uq: มีเบอร์โทรซ้ำในตารางผู้ใช้ — ดูรายการซ้ำด้วยคำสั่งท้ายไฟล์ แล้วลบแถวที่ซ้ำ';
+end $$;
 
 create or replace function register_user(p_name text,p_phone text,p_pin text,p_role text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
@@ -330,3 +335,7 @@ drop policy if exists "photos_upload" on storage.objects;
 create policy "photos_upload" on storage.objects for insert to anon with check (bucket_id='photos');
 drop policy if exists "photos_read" on storage.objects;
 create policy "photos_read" on storage.objects for select to anon using (bucket_id='photos');
+
+-- ตรวจเบอร์โทรซ้ำ (ถ้ามีผลลัพธ์ ให้ลบแถวที่ไม่ใช้ที่หน้าแอดมิน > ผู้ใช้ แล้วรันไฟล์นี้ใหม่)
+-- select norm_phone("เบอร์โทร") as เบอร์, count(*) as จำนวน, string_agg("รหัสผู้ใช้"||' '||"ชื่อ-นามสกุล", ' | ') as ผู้ใช้
+--   from "ผู้ใช้งานระบบ" group by 1 having count(*)>1;
