@@ -161,6 +161,28 @@ function cardHtml(key, S, r) {
     <div class="flex gap-2 mt-2.5">${viewer() ? "" : acts}</div></div>`;
 }
 
+
+/** สรุปภารกิจกู้ภัยทั้งหมดบนกระดาน: ภารกิจไหน สถานะอะไร ใครรับ */
+function missionSummary(d) {
+  const ms = d.missions || [];
+  if (!ms.length) return "";
+  const order = { "รอรับภารกิจ": 0, "กำลังดำเนินการ": 1, "เสร็จสิ้น": 2 };
+  const n = st => ms.filter(m => m["สถานะ"] === st).length;
+  const sorted = [...ms].sort((a, b) => (order[a["สถานะ"]] ?? 3) - (order[b["สถานะ"]] ?? 3));
+  const done = sorted.filter(m => m["สถานะ"] === "เสร็จสิ้น");
+  const shown = [...sorted.filter(m => m["สถานะ"] !== "เสร็จสิ้น"), ...done.slice(0, 5)];
+  const row = m => {
+    const st = m["สถานะ"] || "-", leader = m["หัวหน้าชุดรับงาน"];
+    const who = leader
+      ? `🚤 <b>${esc(leader)}</b>${m["จำนวนกำลังพล"] ? ` (${esc(m["จำนวนกำลังพล"])} คน)` : ""}${m["วันที่ลงพื้นที่"] ? ` • ลงพื้นที่ ${esc(formatThaiDate(m["วันที่ลงพื้นที่"]))} ${esc(m["เวลาลงพื้นที่"] || "")}` : ""}`
+      : `<span class="text-rose-600">ยังไม่มีผู้รับภารกิจ</span>`;
+    return `<div class="py-2 border-t border-slate-100 first:border-0"><div class="flex justify-between gap-2"><span class="text-sm font-semibold">${esc(m["ระดับวง"] || "")} ${esc(m["พื้นที่/หมู่บ้าน"] || "")}</span><span class="shrink-0 h-fit text-[10px] px-2 py-0.5 rounded-full font-semibold ${BADGE[st] || "bg-slate-100 text-slate-600"}">${esc(st)}</span></div><p class="text-xs text-slate-600 mt-0.5">${who}</p></div>`;
+  };
+  return `<div class="bg-white rounded-2xl p-3.5 card-shadow border border-emerald-100"><h4 class="font-semibold text-sm mb-2">🚨 สรุปภารกิจกู้ภัย (ใครรับภารกิจไหน)</h4>
+    <div class="grid grid-cols-3 gap-2 text-center text-xs mb-2"><div class="bg-rose-50 rounded-xl p-2">รอรับ<br><b class="text-rose-600">${n("รอรับภารกิจ")}</b></div><div class="bg-amber-50 rounded-xl p-2">กำลังทำ<br><b class="text-amber-700">${n("กำลังดำเนินการ")}</b></div><div class="bg-emerald-50 rounded-xl p-2">เสร็จสิ้น<br><b class="text-emerald-700">${n("เสร็จสิ้น")}</b></div></div>
+    ${shown.map(row).join("")}${done.length > 5 ? `<p class="text-[11px] text-slate-400 text-center pt-1">แสดงงานที่เสร็จสิ้นล่าสุด 5 จาก ${done.length} รายการ</p>` : ""}</div>`;
+}
+
 export function renderAll() {
   const d = ctx.getData();
   for (const key of [...Object.keys(SECTIONS), "accept"]) {
@@ -170,7 +192,7 @@ export function renderAll() {
     let rows = d[S.list] || [];
     if (key === "accept") rows = rows.filter(r => r["สถานะ"] !== "เสร็จสิ้น");
     const add = key === "accept" || viewer() ? "" : `<button data-act="add" data-sec="${key}" class="w-full py-3 rounded-xl brand-gradient text-white text-sm font-semibold shadow-md active:scale-98">＋ ${S.addText}</button>`;
-    el.innerHTML = `<div class="space-y-3">${add}${S.head ? S.head(d) : ""}${rows.length ? rows.map(r => cardHtml(key, S, r)).join("") : '<p class="text-center text-sm text-slate-400 py-6">ยังไม่มีข้อมูล</p>'}</div>`;
+    el.innerHTML = `<div class="space-y-3">${add}${key === "board" ? missionSummary(d) : ""}${S.head ? S.head(d) : ""}${rows.length ? rows.map(r => cardHtml(key, S, r)).join("") : '<p class="text-center text-sm text-slate-400 py-6">ยังไม่มีข้อมูล</p>'}</div>`;
   }
 }
 

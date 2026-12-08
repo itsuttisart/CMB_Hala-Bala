@@ -42,6 +42,9 @@ alter table "ผู้ใช้งานระบบ"
   add column if not exists "สถานะ" text default 'active',
   add column if not exists pin_updated_at timestamptz;
 
+-- ตรวจให้ pin_updated_at เป็น timestamptz เสมอ (กัน error timezone(unknown, text) ถ้าคอลัมน์ถูกสร้างผิดชนิด)
+alter table "ผู้ใช้งานระบบ" alter column pin_updated_at type timestamptz using nullif(pin_updated_at::text,'')::timestamptz;
+
 -- ===== ตาราง urgent_broadcasts =====
 create table if not exists urgent_broadcasts(
   id bigserial primary key, level text default 'urgent', title text, message text not null, sender text, created_at timestamptz default now());
@@ -129,7 +132,7 @@ begin
   return json_build_object('success',true,'members',coalesce((select json_agg(json_build_object(
     'id',"รหัสผู้ใช้",'name',"ชื่อ-นามสกุล",'phone',"เบอร์โทร",'role',"ตำแหน่ง/สังกัด",'level',coalesce("สิทธิ์",'member'),
     'menus',coalesce("เมนูที่เข้าได้",''),'status',coalesce("สถานะ",'active'),'registeredAt',"วันที่สมัคร",
-    'has_pin',("PIN" is not null and "PIN"<>''),'pin_updated_at',to_char(pin_updated_at at time zone 'Asia/Bangkok','YYYY-MM-DD HH24:MI'))
+    'has_pin',("PIN" is not null and "PIN"<>''),'pin_updated_at',to_char((pin_updated_at::text)::timestamptz at time zone 'Asia/Bangkok','YYYY-MM-DD HH24:MI'))
     order by created_at desc) from "ผู้ใช้งานระบบ"),'[]'::json));
 end $$;
 
