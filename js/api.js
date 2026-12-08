@@ -420,20 +420,12 @@ export async function deleteRecord(tableKey, id, user, menuName, customIdCol = n
     throw new Error("ไม่พบตารางหรือรหัสรายการที่ต้องการลบ");
   }
 
-  const { data: deleted, error } = await supabase
-    .from(tableName)
-    .delete()
-    .eq(idCol, id)
-    .select();
-
+  const { data, error } = await supabase.rpc("delete_record", { p_table: tableKey, p_id: id });
   if (error) {
     console.error("Delete error:", error);
     throw new Error(`ไม่สามารถลบข้อมูลในเมนู ${menuName}: ${error.message}`);
   }
-
-  if (!deleted || deleted.length === 0) {
-    throw new Error(`ไม่มีรายการถูกลบในเมนู ${menuName} (ตรวจสอบสิทธิ์ RLS DELETE หรือรหัสรายการ)`);
-  }
+  if (!data || data.success === false) throw new Error(data?.message || `ไม่มีรายการถูกลบในเมนู ${menuName}`);
 
   await logAction(user?.name, user?.phone, menuName, "ลบรายการ", id);
   return { success: true };
