@@ -82,6 +82,72 @@ const urgentBeep = () => playTones([
   [0.7, 960, 0.18], [0.9, 1280, 0.18], [1.1, 960, 0.25]
 ]);
 
+// ---------- ไซเรนต่อเนื่อง (วนซ้ำจนกดรับทราบ) ----------
+let sirenNodes = null;       // { osc, gain, intervalId } หรือ null
+let sirenWavTimer = null;    // fallback WAV loop
+
+function stopSiren() {
+  if (sirenNodes) {
+    try {
+      clearInterval(sirenNodes.intervalId);
+      sirenNodes.osc.stop();
+      sirenNodes.osc.disconnect();
+      sirenNodes.gain.disconnect();
+    } catch { /* ignore */ }
+    sirenNodes = null;
+  }
+  if (sirenWavTimer) {
+    clearInterval(sirenWavTimer);
+    sirenWavTimer = null;
+  }
+}
+
+async function startSiren() {
+  stopSiren(); // กันซ้อน
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state !== "running") await audioCtx.resume();
+      if (audioCtx.state === "running") {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.value = 700;
+        gain.gain.value = 0.22;
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+
+        // สวิงความถี่ขึ้น-ลงเหมือนไซเรน
+        let up = true;
+        const intervalId = setInterval(() => {
+          if (!sirenNodes) return;
+          const now = audioCtx.currentTime;
+          const target = up ? 1400 : 600;
+          osc.frequency.cancelScheduledValues(now);
+          osc.frequency.setValueAtTime(osc.frequency.value, now);
+          osc.frequency.linearRampToValueAtTime(target, now + 0.45);
+          up = !up;
+        }, 480);
+
+        sirenNodes = { osc, gain, intervalId };
+        return;
+      }
+    }
+  } catch { /* fallback ด้านล่าง */ }
+
+  // Fallback: เล่นเสียง beep วนซ้ำด้วย Audio element
+  const playOnce = () => {
+    try {
+      const a = new Audio(BEEP_WAV);
+      a.volume = 0.9;
+      a.play().catch(() => {});
+    } catch { /* ignore */ }
+  };
+  playOnce();
+  sirenWavTimer = setInterval(playOnce, 700);
+}
+
 // ---------- การแจ้งเตือนของระบบ (แถบแจ้งเตือนของมือถือ) ----------
 export const notifyState = () => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
 
@@ -163,8 +229,9 @@ function alertBroadcast(b) {
   const cfg = lvlMap[b.level] || lvlMap.urgent;
   const timeStr = b.created_at ? new Date(b.created_at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "";
 
-  urgentBeep();
-  navigator.vibrate?.([400, 150, 400, 150, 400]);
+  // เล่นไซเรนต่อเนื่องจนกดรับทราบ
+  startSiren();
+  navigator.vibrate?.([400, 150, 400, 150, 400, 150, 400]);
 
   if (document.hidden || !document.hasFocus()) {
     showSystemNotification(`${b.level === "urgent" ? "🚨" : "📢"} ${b.title || "แจ้งเตือนเร่งด่วน"}`, b.message, {
@@ -185,9 +252,17 @@ function alertBroadcast(b) {
       confirmButtonText: "รับทราบ",
       confirmButtonColor: cfg.btn,
       allowOutsideClick: false,
+      allowEscapeKey: false,
       heightAuto: false,
-      customClass: { popup: "rounded-3xl", confirmButton: "rounded-xl" }
+      customClass: { popup: "rounded-3xl", confirmButton: "rounded-xl" },
+      didClose: () => { stopSiren(); },   // หยุดเสียงเมื่อปิด popup
+      willClose: () => { stopSiren(); }   // สำรองอีกชั้น
+    }).then(() => {
+      stopSiren(); // หยุดแน่นอนหลังกดรับทราบ
     });
+  } else {
+    // ถ้าไม่มี Swal ให้หยุดเสียงหลัง 30 วินาที (กันดังค้าง)
+    setTimeout(stopSiren, 30000);
   }
 }
 
@@ -255,6 +330,7 @@ export function stopRealtime() {
   clearTimeout(refreshTimer);
   clearInterval(pollTimer);
   pollTimer = null;
+  stopSiren();
   document.removeEventListener("visibilitychange", onVisible);
   navigator.serviceWorker?.removeEventListener("message", onSwMessage);
   if (channel) supabase.removeChannel(channel);
