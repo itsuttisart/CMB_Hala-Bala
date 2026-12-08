@@ -109,7 +109,9 @@ export function compressImage(file, maxWidth = 1200, quality = 0.8) {
  * @returns {string}
  */
 export function generateId(prefix) {
-  return `${prefix}-${Date.now().toString().slice(-6)}`;
+  // เดิมใช้ 6 หลักท้ายของเวลา (ซ้ำได้ทุก ~16 นาที → รหัสชนกันเมื่อข้อมูลมาก) เปลี่ยนเป็นเวลา + เลขสุ่ม
+  const rnd = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6, "0").slice(-4);
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}${rnd}`;
 }
 
 /**

@@ -62,7 +62,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   // service worker: จำเป็นต่อการติดตั้งลงหน้าจอโฮมและการแจ้งเตือนของระบบ (ต้องเปิดผ่าน https หรือ localhost)
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW:", e));
 
-  const savedUser = loadUserFromStorage();
+  let savedUser = loadUserFromStorage();
+  // ผู้ใช้ที่จำไว้จากเวอร์ชันเก่าไม่มี level/menus → ให้ล็อกอินใหม่ เพื่อให้ปุ่มแอดมินและสิทธิ์ทำงาน
+  if (savedUser && savedUser.level === undefined) { logout(); savedUser = null; }
   if (savedUser) {
     setCurrentUser(savedUser);
     showMainApp();
